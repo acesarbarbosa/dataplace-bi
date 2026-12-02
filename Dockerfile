@@ -14,6 +14,9 @@ RUN npm install --omit=dev
 COPY server.js ./
 COPY index.html ./public/index.html
 
+# Garante pasta de persistência com permissão para o usuário node
+RUN mkdir -p /usr/src/app/storage && chown -R node:node /usr/src/app
+
 # Define usuário sem privilégios de root para maior segurança
 USER node
 
