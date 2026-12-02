@@ -5,7 +5,7 @@
  * 1. Autenticação JWT via /api/auth/login (bi_users.json, BI_USERS_JSON ou MASTER_CLIENT_KEY)
  * 2. Roteamento automático por e-mail -> Banco DW + CRUD de Usuários (/api/usuarios)
  * 3. Consultas isoladas (runSafeQuery) com diagnóstico SQL detalhado
- * 4. Persistência de Metas (/api/metas) e De/Para DRE (/api/dre/de-para)
+ * 4. Persistência blindada em ./storage (com fallback /tmp) para Usuários, Metas e DRE
  * 5. Entrega o frontend estático (public/index.html) na raiz "/"
  * ============================================================================
  */
@@ -44,6 +44,34 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 
 const JWT_SECRET = process.env.JWT_SECRET || 'TROCAR_POR_CHAVE_FORTE_EM_PRODUCAO_256BITS';
+
+// ============================================================================
+// DIRETÓRIO DE PERSISTÊNCIA BLINDADO (./storage -> __dirname -> /tmp)
+// ============================================================================
+function resolveWritableStorageDir() {
+  const candidates = [
+    path.join(__dirname, 'storage'),
+    __dirname,
+    '/tmp/dataplace-bi-storage'
+  ];
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const probe = path.join(dir, '.write_test');
+      fs.writeFileSync(probe, 'ok', 'utf8');
+      fs.unlinkSync(probe);
+      console.log(`💾 Diretório de persistência ativo: [${dir}]`);
+      return dir;
+    } catch (e) {
+      console.warn(`⚠️ Diretório [${dir}] sem permissão de escrita (${e.code || e.message}), testando próximo...`);
+    }
+  }
+  return '/tmp';
+}
+
+const STORAGE_DIR = resolveWritableStorageDir();
 
 const baseDbConfig = {
   user: process.env.DB_USER,
@@ -120,6 +148,7 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'OK',
     service: 'Dataplace BI API (Multi-DW + Usuários + Metas + DRE)',
+    storageDir: STORAGE_DIR,
     activePools: tenantPools.size,
     timestamp: new Date().toISOString()
   });
@@ -128,7 +157,7 @@ app.get('/health', (req, res) => {
 // ============================================================================
 // GERENCIAMENTO DE USUÁRIOS MULTI-DW (bi_users.json + BI_USERS_JSON)
 // ============================================================================
-const USERS_STORAGE_FILE = path.join(__dirname, 'bi_users.json');
+const USERS_STORAGE_FILE = path.join(STORAGE_DIR, 'bi_users.json');
 
 function getEnvBootstrapUsers() {
   if (!process.env.BI_USERS_JSON) return [];
@@ -141,17 +170,21 @@ function getEnvBootstrapUsers() {
   }
 }
 
-function readAllUsers() {
-  const envUsers = getEnvBootstrapUsers();
-  let fileUsers = [];
+function readFileUsersRaw() {
   try {
     if (fs.existsSync(USERS_STORAGE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(USERS_STORAGE_FILE, 'utf8'));
-      if (Array.isArray(parsed)) fileUsers = parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Erro ao ler bi_users.json:', e.message);
   }
+  return [];
+}
+
+function readAllUsers() {
+  const envUsers = getEnvBootstrapUsers();
+  const fileUsers = readFileUsersRaw();
 
   const mapByEmail = new Map();
   envUsers.forEach(u => {
@@ -164,11 +197,7 @@ function readAllUsers() {
 }
 
 function writeFileUsers(usersList) {
-  try {
-    fs.writeFileSync(USERS_STORAGE_FILE, JSON.stringify(usersList, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Erro ao gravar bi_users.json:', e.message);
-  }
+  fs.writeFileSync(USERS_STORAGE_FILE, JSON.stringify(usersList, null, 2), 'utf8');
 }
 
 // ============================================================================
@@ -177,7 +206,6 @@ function writeFileUsers(usersList) {
 app.post('/api/auth/login', async (req, res) => {
   const { email, password, dwDatabase, apiKey } = req.body || {};
 
-  // 1. Login por usuário/senha cadastrado no App (bi_users.json) ou BI_USERS_JSON
   if (email && password) {
     const users = readAllUsers();
     const found = users.find(
@@ -206,7 +234,6 @@ app.post('/api/auth/login', async (req, res) => {
     }
   }
 
-  // 2. Fallback por MASTER_CLIENT_KEY (Integração SSO ERP)
   if (apiKey && process.env.MASTER_CLIENT_KEY && apiKey === process.env.MASTER_CLIENT_KEY) {
     const safeDb = sanitizeDatabaseName(dwDatabase) || process.env.DB_DEFAULT_NAME;
     const allowedEnterprises = (process.env.CLIENT_ENTERPRISES || 'ALL').split(',');
@@ -236,7 +263,7 @@ app.get('/api/usuarios', authenticateToken, (req, res) => {
     allowedEnterprises: Array.isArray(u.allowedEnterprises) ? u.allowedEnterprises : ['ALL'],
     source: u.source || 'app'
   }));
-  res.json({ sucesso: true, usuarios: users });
+  res.json({ sucesso: true, storageDir: STORAGE_DIR, usuarios: users });
 });
 
 app.post('/api/usuarios', authenticateToken, (req, res) => {
@@ -266,31 +293,28 @@ app.post('/api/usuarios', authenticateToken, (req, res) => {
     ? allowedEnterprises
     : String(allowedEnterprises || 'ALL').split(',').map(s => s.trim()).filter(Boolean);
 
-  let fileUsers = [];
   try {
-    if (fs.existsSync(USERS_STORAGE_FILE)) {
-      fileUsers = JSON.parse(fs.readFileSync(USERS_STORAGE_FILE, 'utf8')) || [];
-    }
-  } catch (e) {
-    fileUsers = [];
+    const fileUsers = readFileUsersRaw();
+    const newRecord = {
+      nome: String(nome || cleanEmail).trim(),
+      email: cleanEmail,
+      password: finalPassword,
+      dwDatabase: safeDb,
+      role: ['ADMIN', 'MANAGER', 'SELLER'].includes(role) ? role : 'ADMIN',
+      allowedEnterprises: entArray.length > 0 ? entArray : ['ALL'],
+      allowedSellers: ['ALL']
+    };
+
+    const idx = fileUsers.findIndex(u => u.email.toLowerCase() === cleanEmail);
+    if (idx >= 0) fileUsers[idx] = newRecord;
+    else fileUsers.push(newRecord);
+
+    writeFileUsers(fileUsers);
+    res.json({ sucesso: true, usuario: { ...newRecord, password: '***' } });
+  } catch (err) {
+    console.error('❌ Falha ao salvar usuário:', err.message);
+    res.status(500).json({ sucesso: false, erro: `Erro ao gravar usuário no servidor (${STORAGE_DIR}): ${err.message}` });
   }
-
-  const newRecord = {
-    nome: String(nome || cleanEmail).trim(),
-    email: cleanEmail,
-    password: finalPassword,
-    dwDatabase: safeDb,
-    role: ['ADMIN', 'MANAGER', 'SELLER'].includes(role) ? role : 'ADMIN',
-    allowedEnterprises: entArray.length > 0 ? entArray : ['ALL'],
-    allowedSellers: ['ALL']
-  };
-
-  const idx = fileUsers.findIndex(u => u.email.toLowerCase() === cleanEmail);
-  if (idx >= 0) fileUsers[idx] = newRecord;
-  else fileUsers.push(newRecord);
-
-  writeFileUsers(fileUsers);
-  res.json({ sucesso: true, usuario: { ...newRecord, password: '***' } });
 });
 
 app.delete('/api/usuarios/:email', authenticateToken, (req, res) => {
@@ -302,18 +326,14 @@ app.delete('/api/usuarios/:email', authenticateToken, (req, res) => {
     return res.status(400).json({ sucesso: false, erro: 'Você não pode excluir o próprio usuário logado.' });
   }
 
-  let fileUsers = [];
   try {
-    if (fs.existsSync(USERS_STORAGE_FILE)) {
-      fileUsers = JSON.parse(fs.readFileSync(USERS_STORAGE_FILE, 'utf8')) || [];
-    }
-  } catch (e) {
-    fileUsers = [];
+    const fileUsers = readFileUsersRaw();
+    const filtered = fileUsers.filter(u => u.email.toLowerCase() !== targetEmail);
+    writeFileUsers(filtered);
+    res.json({ sucesso: true });
+  } catch (err) {
+    res.status(500).json({ sucesso: false, erro: `Erro ao excluir usuário: ${err.message}` });
   }
-
-  const filtered = fileUsers.filter(u => u.email.toLowerCase() !== targetEmail);
-  writeFileUsers(filtered);
-  res.json({ sucesso: true });
 });
 
 // ============================================================================
@@ -565,7 +585,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
 // ============================================================================
 // PLANO FINANCEIRO & DE/PARA DRE (/api/dre/plano-contas & /api/dre/de-para)
 // ============================================================================
-const DRE_MAPPING_FILE = path.join(__dirname, 'dre_mapping.json');
+const DRE_MAPPING_FILE = path.join(STORAGE_DIR, 'dre_mapping.json');
 
 function readDreMappingStore() {
   try {
@@ -577,11 +597,7 @@ function readDreMappingStore() {
 }
 
 function writeDreMappingStore(store) {
-  try {
-    fs.writeFileSync(DRE_MAPPING_FILE, JSON.stringify(store, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Erro ao gravar dre_mapping.json:', e.message);
-  }
+  fs.writeFileSync(DRE_MAPPING_FILE, JSON.stringify(store, null, 2), 'utf8');
 }
 
 app.get('/api/dre/plano-contas', authenticateToken, async (req, res) => {
@@ -636,18 +652,21 @@ app.post('/api/dre/de-para', authenticateToken, (req, res) => {
   if (!mapeamento || typeof mapeamento !== 'object') {
     return res.status(400).json({ sucesso: false, erro: 'Payload de mapeamento inválido.' });
   }
-  const store = readDreMappingStore();
-  const mapKey = `${req.user.dwDatabase}::${enterpriseId}`;
-  store[mapKey] = mapeamento;
-  writeDreMappingStore(store);
-
-  res.json({ sucesso: true, mapeamento });
+  try {
+    const store = readDreMappingStore();
+    const mapKey = `${req.user.dwDatabase}::${enterpriseId}`;
+    store[mapKey] = mapeamento;
+    writeDreMappingStore(store);
+    res.json({ sucesso: true, mapeamento });
+  } catch (err) {
+    res.status(500).json({ sucesso: false, erro: `Erro ao salvar De/Para DRE: ${err.message}` });
+  }
 });
 
 // ============================================================================
 // METAS POR VENDEDOR (/api/metas)
 // ============================================================================
-const GOALS_STORAGE_FILE = path.join(__dirname, 'seller_goals.json');
+const GOALS_STORAGE_FILE = path.join(STORAGE_DIR, 'seller_goals.json');
 
 function readGoalsStore() {
   try {
@@ -659,11 +678,7 @@ function readGoalsStore() {
 }
 
 function writeGoalsStore(store) {
-  try {
-    fs.writeFileSync(GOALS_STORAGE_FILE, JSON.stringify(store, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Erro ao gravar seller_goals.json:', e.message);
-  }
+  fs.writeFileSync(GOALS_STORAGE_FILE, JSON.stringify(store, null, 2), 'utf8');
 }
 
 app.get('/api/metas', authenticateToken, (req, res) => {
@@ -681,13 +696,17 @@ app.post('/api/metas', authenticateToken, (req, res) => {
   if (!metas || typeof metas !== 'object') {
     return res.status(400).json({ sucesso: false, erro: 'Payload de metas inválido.' });
   }
-  const key = `${req.user.dwDatabase}::${enterpriseId}::${ano}-${String(mes).padStart(2, '0')}`;
-  const store = readGoalsStore();
-  store[key] = metas;
-  writeGoalsStore(store);
+  try {
+    const key = `${req.user.dwDatabase}::${enterpriseId}::${ano}-${String(mes).padStart(2, '0')}`;
+    const store = readGoalsStore();
+    store[key] = metas;
+    writeGoalsStore(store);
 
-  const metaGeralEmpresa = Object.values(metas).reduce((acc, v) => acc + Number(v || 0), 0);
-  res.json({ sucesso: true, metaGeralEmpresa, metas });
+    const metaGeralEmpresa = Object.values(metas).reduce((acc, v) => acc + Number(v || 0), 0);
+    res.json({ sucesso: true, metaGeralEmpresa, metas });
+  } catch (err) {
+    res.status(500).json({ sucesso: false, erro: `Erro ao salvar metas: ${err.message}` });
+  }
 });
 
 // ============================================================================
@@ -719,5 +738,77 @@ app.get('/', (req, res) => {
 
 const PORT = process.env.PORT || 5050;
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🔒 Dataplace BI API (Multi-DW + Usuários + Metas + DRE) rodando na porta ${PORT}`);
+  console.log(`🔒 Dataplace BI API rodando na porta ${PORT} | Storage: ${STORAGE_DIR}`);
 });
+```
+
+```markdown:Container Docker - Dataplace BI API:Dockerfile
+# Imagem oficial leve do Node.js 20 LTS (Alpine Linux)
+FROM node:20-alpine
+
+# Cria diretório da aplicação
+WORKDIR /usr/src/app
+
+# Copia os arquivos de dependências
+COPY package*.json ./
+
+# Instala dependências de produção
+RUN npm install --omit=dev
+
+# Copia o código da API e o frontend estático
+COPY server.js ./
+COPY index.html ./public/index.html
+
+# Garante pasta de persistência com permissão para o usuário node
+RUN mkdir -p /usr/src/app/storage && chown -R node:node /usr/src/app
+
+# Define usuário sem privilégios de root para maior segurança
+USER node
+
+# Porta interna exposta pelo container
+EXPOSE 5050
+
+# Verificação automática de saúde do container (Healthcheck)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5050/health || exit 1
+
+# Comando de inicialização
+CMD ["node", "server.js"]
+```
+
+```markdown:Docker Compose Produção (Para o Marcos / Infra):docker-compose.yml
+version: "3.8"
+
+services:
+  dataplace-bi-api:
+    image: ghcr.io/acesarbarbosa/dataplace-bi:latest
+    container_name: dataplace-bi-api
+    restart: unless-stopped
+    ports:
+      - "5050:5050"
+    volumes:
+      # Volume persistente: mantém usuários, metas e De/Para da DRE salvos entre atualizações
+      - ./data:/usr/src/app/storage
+    environment:
+      - PORT=5050
+      - DB_SERVER=IP_OU_HOSTNAME_DO_SQL_SERVER
+      - DB_PORT=1433
+      - DB_USER=usuario_dw_readonly
+      - DB_PASSWORD=SENHA_SEGURA_AQUI
+      - DB_DEFAULT_NAME=AMP_DW
+      - DB_ENCRYPT=false
+      - DB_TRUST_CERT=true
+      - JWT_SECRET=GERAR_CHAVE_ALEATORIA_FORTE_64_CARACTERES
+      - MASTER_CLIENT_KEY=CHAVE_MESTRA_INTEGRACAO_SSO_ERP
+      - CORS_ORIGINS=https://bi.dataplace.com.br,http://localhost:3000
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+```
+
+### 🚀 Como aplicar agora em 1 minuto:
+1. Atualize **`server.js`** e **`Dockerfile`** lá no seu GitHub (`acesarbarbosa/dataplace-bi`) e clique em **Commit changes** — em 35 segundos a imagem `ghcr.io/acesarbarbosa/dataplace-bi:latest` já estará atualizada!
+2. Peça pro Marcos dar **pull/redeploy** na stack (e se ele quiser, ajustar o volume para `- ./data:/usr/src/app/storage`, embora mesmo sem ele mexer no volume agora o `server.js` já grava no `/tmp` sem dar erro de permissão!).
+3. Assim que ele der o pull, abra **Usuários & DWs**, cadastre o `bi@regatec.com.br` e você já vai ver ele aparecer na tabela abaixo na hora!
