@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataplace ERP — BI & Analytics Executivo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Ubuntu -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    body, button, input, select, textarea {
+      font-family: 'Ubuntu', sans-serif;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .card-hover {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+    .bar-animate {
+      transition: height 0.5s cubic-bezier(0.16, 1, 0.3, 1), width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-900 selection:text-white">
+
+  <!-- ======================================================================== -->
+  <!-- TELA DE LOGIN CORPORATIVO (ROTEAMENTO AUTOMÁTICO POR E-MAIL -> DW)       -->
+  <!-- ======================================================================== -->
+  <div id="loginOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-6 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center font-bold text-xl">
+            D
+          </div>
+          <div>
+            <h1 class="font-bold text-base tracking-tight">Dataplace BI & Analytics</h1>
+            <p class="text-xs text-blue-200">Acesso Executivo Autenticado (JWT)</p>
+          </div>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Informe suas credenciais corporativas para autenticar na API (<code class="text-emerald-300">bi.dataplace.com.br</code>). O sistema identifica automaticamente o banco DW vinculado ao seu usuário.
+        </p>
+      </div>
+
+      <form onsubmit="handleWebLogin(event)" class="p-6 space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">E-mail Corporativo</label>
+          <input id="loginEmailInput" type="email" required placeholder="seu.email@empresa.com.br" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Senha de Acesso</label>
+          <input id="loginPasswordInput" type="password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900" />
+        </div>
+        <input id="loginHostInput" type="hidden" value="https://bi.dataplace.com.br" />
+
+        <div id="loginErrorBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold"></div>
+
+        <button id="loginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+          <i class="ph-bold ph-lock-key-open"></i>
+          <span>Entrar no Painel Executivo</span>
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <span>Sessão protegida via Bearer JWT</span>
+          <button type="button" onclick="enterOfflineDemoFromLogin()" class="font-bold text-blue-900 hover:underline">
+            Modo Demonstração Offline
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- TOPBAR CORPORATIVA: BRANDING, SELETOR MULTI-EMPRESA, PERÍODO & DW SQL     -->
+  <!-- ======================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Logo & Identidade Dataplace -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-950 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+          D
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 tracking-tight text-sm sm:text-base">Dataplace ERP</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200">
+              BI & Analytics
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 hidden sm:block">Inteligência Executiva & Radar de Mercado</p>
+        </div>
+      </div>
+
+      <!-- Controles Globais: Multi-Empresa + Perfil RLS + Conector API + Usuários + AI -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div class="hidden lg:flex items-center bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5 shadow-inner">
+          <i class="ph-bold ph-shield-check text-amber-700 mr-1.5 text-sm"></i>
+          <select id="roleSelector" onchange="handleRoleChange()" class="bg-transparent text-xs font-bold text-amber-950 focus:outline-none cursor-pointer pr-1">
+            <option value="ADMIN">Perfil: Diretor / Admin (100%)</option>
+            <option value="MANAGER">Gerente: Equipe (Carlos + Fernanda)</option>
+            <option value="SELLER">Vendedor: Só Carlos Eduardo</option>
+          </select>
+        </div>
+
+        <div class="flex items-center bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-inner">
+          <i class="ph-bold ph-buildings text-blue-900 mr-1.5 text-sm"></i>
+          <select id="companySelector" onchange="handleCompanyChange()" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1">
+            <option value="CONSOLIDATED">Consolidado Grupo (Carregando...)</option>
+          </select>
+        </div>
+
+        <button id="btnDwConnector" onclick="openDwModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold border border-emerald-200 transition">
+          <span id="dwStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <i class="ph-bold ph-database text-emerald-700 text-sm"></i>
+          <span id="dwBtnLabel">Sessão JWT</span>
+        </button>
+
+        <button id="btnUsersManager" onclick="openUsersModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition">
+          <i class="ph-bold ph-users-three text-blue-950 text-sm"></i>
+          <span class="hidden md:inline">Usuários & DWs</span>
+        </button>
+
+        <button onclick="logoutSession()" title="Encerrar Sessão" class="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 text-xs font-bold border border-slate-200 transition">
+          <i class="ph-bold ph-sign-out text-sm"></i>
+          <span class="hidden md:inline">Sair</span>
+        </button>
+
+        <button onclick="openAiModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-semibold shadow-sm transition">
+          <i class="ph-bold ph-sparkle text-amber-300 text-sm"></i>
+          <span class="hidden sm:inline">Dataplace AI</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Navegação entre os 4 Módulos + Seletor de Período -->
+    <div class="bg-slate-50/80 border-t border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto no-scrollbar py-2 gap-4">
+        <nav class="flex items-center gap-1.5" id="mainTabs">
+          <button onclick="switchTab('vendas')" data-tab="vendas" class="tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-950 text-white shadow-sm whitespace-nowrap transition">
+            <i class="ph-bold ph-trend-up"></i>
+            <span>Vendas & Radar RFB</span>
+          </button>
+          <button onclick="switchTab('financeiro')" data-tab="financeiro" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+            <i class="ph-bold ph-bank"></i>
+            <span>Financeiro, DRE & Caixa Real</span>
+          </button>
+          <button onclick="switchTab('compras')" data-tab="compras" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+            <i class="ph-bold ph-shopping-cart"></i>
+            <span>Compras & Suprimentos</span>
+          </button>
+          <button onclick="switchTab('estoque')" data-tab="estoque" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+            <i class="ph-bold ph-package"></i>
+            <span>Estoque & Reposição MRP</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
+          <span id="periodStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <i class="ph-bold ph-calendar-blank text-blue-900 text-xs"></i>
+          <select id="periodSelector" onchange="handlePeriodChange()" class="bg-transparent text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="2026-12">Dezembro/2026 (Atual)</option>
+            <option value="2026-11">Novembro/2026 (Fechado)</option>
+            <option value="2026-10">Outubro/2026 (Fechado)</option>
+            <option value="2026-09">Setembro/2026 (Fechado)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================== -->
+  <!-- CONTEÚDO PRINCIPAL                                                       -->
+  <!-- ======================================================================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ====================================================================== -->
+    <!-- ABA 1: VENDAS & RADAR RFB                                              -->
+    <!-- ====================================================================== -->
+    <section id="tab-vendas" class="tab-section space-y-6">
+      <div id="rlsScopeBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-amber-950 font-semibold">
+          <i class="ph-fill ph-lock-key text-amber-700 text-base"></i>
+          <span id="rlsScopeText">Filtro RLS Ativo</span>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white text-amber-900 border border-amber-200">
+          Segurança em Nível de Linha (JWT Backend)
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pedidos Emitidos</span>
+            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center">
+              <i class="ph-bold ph-file-text text-base"></i>
+            </div>
+          </div>
+          <div id="kpiPedidosEmitidosValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
+          <div class="mt-2 flex items-center justify-between text-xs">
+            <span id="kpiPedidosEmitidosQtd" class="font-semibold text-slate-600">0 pedidos no mês</span>
+            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[11px]">Captação</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Faturamento Realizado</span>
+            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <i class="ph-bold ph-currency-circle-dollar text-base"></i>
+            </div>
+          </div>
+          <div id="kpiFaturamentoValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span id="kpiFaturamentoQtd" class="text-slate-500 font-medium">0 faturados</span>
+            <span id="kpiTendenciaFechamento" class="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[11px]">
+              Tendência: R$ 0
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Carteira em Aberto</span>
+            <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <i class="ph-bold ph-clock-countdown text-base"></i>
+            </div>
+          </div>
+          <div id="kpiCarteiraAbertoValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
+          <div class="mt-2 flex items-center justify-between text-xs">
+            <span id="kpiCarteiraAbertoQtd" class="font-semibold text-slate-600">0 pedidos pendentes</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[11px]">Backlog</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Margem Contribuição</span>
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-800 flex items-center justify-center">
+              <i class="ph-bold ph-chart-pie-slice text-base"></i>
+            </div>
+          </div>
+          <div id="kpiMargemPct" class="text-2xl font-bold text-slate-900 tracking-tight">0,0%</div>
+          <div class="mt-2 flex items-center justify-between text-xs">
+            <span id="kpiMargemValor" class="font-semibold text-emerald-700">R$ 0 líquidos</span>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-[11px]">Rentabilidade</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Evolução & Tendência de Faturamento (4 Meses + Projeção)</h2>
+              <p class="text-xs text-slate-500">Comparativo Pedidos Emitidos vs. Faturados + Run-rate de fechamento (passe o mouse nas barras)</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-semibold">
+              <span class="flex items-center gap-1.5 text-slate-600">
+                <span class="w-3 h-3 rounded bg-slate-300 inline-block"></span> Emitidos
+              </span>
+              <span class="flex items-center gap-1.5 text-blue-950">
+                <span class="w-3 h-3 rounded bg-blue-900 inline-block"></span> Faturado
+              </span>
+              <span class="flex items-center gap-1.5 text-emerald-700">
+                <span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Tendência
+              </span>
+            </div>
+          </div>
+
+          <div id="salesTrendChart" class="h-64 flex items-end justify-around gap-3 pt-10 pb-2 px-2 border-b border-slate-200"></div>
+          <div id="salesTrendLabels" class="flex items-center justify-around gap-3 pt-2.5 text-xs font-bold text-slate-600"></div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Performance da Equipe Comercial</h2>
+              <p class="text-xs text-slate-500">Soma das metas dos vendedores = Meta Geral</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnOpenGoalsModal" onclick="openGoalsModal()" class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-300 transition">
+                <i class="ph-bold ph-target text-blue-950"></i>
+                <span>Metas</span>
+              </button>
+              <span id="teamAchievementBadge" class="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-900 text-xs font-bold border border-blue-200">
+                0% da Meta
+              </span>
+            </div>
+          </div>
+          <div id="sellersListContainer" class="space-y-4 overflow-y-auto max-h-72 pr-1"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Top Clientes (Curva A de Faturamento)</h2>
+              <p class="text-xs text-slate-500">Participação na receita e margem média no período</p>
+            </div>
+            <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Pareto 80/20</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">Cliente</th>
+                  <th class="py-2.5 text-right">Faturamento</th>
+                  <th class="py-2.5 text-right">Share</th>
+                  <th class="py-2.5 text-right">Margem</th>
+                </tr>
+              </thead>
+              <tbody id="topClientsBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span>Clientes Inativos (&gt; 90 Dias)</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200">Alerta Churn</span>
+              </h2>
+              <p class="text-xs text-slate-500">Oportunidades de reativação imediata para o time comercial</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">Cliente / Cidade</th>
+                  <th class="py-2.5 text-right">Última Compra</th>
+                  <th class="py-2.5 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="inactiveClientsBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RADAR DE PROSPECÇÃO B2B — DADOS ABERTOS RECEITA FEDERAL (RFB) -->
+      <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-blue-900/60">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="ph-bold ph-radar text-xl"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold tracking-tight">Radar de Prospecção B2B (Base Oficial Receita Federal)</h2>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold uppercase">
+                  Lookalike CNAE
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">
+                Empresas ativas identificadas na base pública CNPJ com mesmo CNAE e porte dos seus melhores clientes — ainda não atendidas pelo seu ERP.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <i class="ph-bold ph-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input
+                id="rfbCnaeFilter"
+                type="text"
+                oninput="renderRfbProspects()"
+                placeholder="Filtrar CNAE (ex: 2511) ou Razão..."
+                class="bg-slate-800/90 border border-slate-700 text-xs text-white placeholder-slate-400 rounded-xl pl-8 pr-3 py-2 w-56 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <select id="rfbStateFilter" onchange="renderRfbProspects()" class="bg-slate-800/90 border border-slate-700 text-xs font-semibold text-white rounded-xl px-3 py-2 focus:outline-none">
+              <option value="ALL">Todos os Estados (UF)</option>
+              <option value="SP">São Paulo (SP)</option>
+              <option value="PR">Paraná (PR)</option>
+              <option value="MG">Minas Gerais (MG)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto bg-white/5 rounded-xl border border-white/10">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-white/10 text-[11px] font-bold uppercase text-slate-300">
+                <th class="py-3 px-4">CNPJ / Razão Social</th>
+                <th class="py-3 px-4">CNAE Principal</th>
+                <th class="py-3 px-4">Município / UF</th>
+                <th class="py-3 px-4 text-right">Capital Social</th>
+                <th class="py-3 px-4 text-center">Match ICP</th>
+                <th class="py-3 px-4 text-right">CRM</th>
+              </tr>
+            </thead>
+            <tbody id="rfbProspectsBody" class="divide-y divide-white/10 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- ABA 2: FINANCEIRO, DRE & CAIXA REAL                                    -->
+    <!-- ====================================================================== -->
+    <section id="tab-financeiro" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Contas a Receber (Venc. Mês)</span>
+          <div id="finReceberValor" class="text-2xl font-bold text-blue-700 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1.5">Títulos em aberto vencendo no período</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Contas a Pagar + OCs Aberto</span>
+          <div id="finPagarValor" class="text-2xl font-bold text-rose-700 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1.5">Vencimentos do mês + compras pendentes</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Saldo Líquido Projetado</span>
+          <div id="finSaldoValor" class="text-2xl font-bold text-blue-950 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1.5">Geração livre após compras</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Inadimplência (&gt; 15d)</span>
+          <div id="finInadimplencia" class="text-2xl font-bold text-amber-600 mt-1">0,0%</div>
+          <p class="text-xs text-slate-500 mt-1.5">Índice sobre carteira ativa</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Fluxo de Caixa Projetado (4 Semanas)</h2>
+              <p class="text-xs text-slate-500">Entradas vs. Saídas Financeiras + Impacto de OCs em Aberto (passe o mouse)</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-semibold">
+              <span class="flex items-center gap-1 text-blue-700"><span class="w-2.5 h-2.5 rounded bg-blue-600"></span> Entradas</span>
+              <span class="flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded bg-rose-500"></span> Saídas</span>
+              <span class="flex items-center gap-1 text-amber-700"><span class="w-2.5 h-2.5 rounded bg-amber-400"></span> OCs Aberto</span>
+            </div>
+          </div>
+          <div id="cashFlowChart" class="h-60 flex items-end justify-around gap-4 pt-10 pb-2 px-2 border-b border-slate-200"></div>
+          <div class="flex items-center justify-around pt-2 text-xs font-bold text-slate-600">
+            <span>Semana 1</span>
+            <span>Semana 2</span>
+            <span>Semana 3</span>
+            <span>Semana 4</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[11px] font-bold border border-amber-400/30">
+                Reforma Tributária • Split Payment
+              </span>
+              <i class="ph-bold ph-scales text-amber-300 text-lg"></i>
+            </div>
+            <h2 class="text-base font-bold mt-2">Simulador de Retenção Automática no Caixa</h2>
+            <p class="text-xs text-slate-300 mt-1">
+              Estime quanto do seu Contas a Receber será retido na liquidação financeira pelo Split Payment (IBS/CBS).
+            </p>
+
+            <div class="mt-5 space-y-3">
+              <div class="flex justify-between text-xs font-bold">
+                <span>Alíquota Efetiva Retida na Fonte:</span>
+                <span id="splitRateLabel" class="text-amber-300 text-sm">18,0%</span>
+              </div>
+              <input id="splitRateSlider" type="range" min="0" max="28" step="0.5" value="18" oninput="updateSplitPayment()" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-white/10 space-y-2.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-300">Recebimentos Brutos Previstos:</span>
+              <span id="splitBrutoVal" class="font-bold">R$ 0</span>
+            </div>
+            <div class="flex justify-between text-rose-300">
+              <span>(-) Retenção Split Payment (IBS/CBS):</span>
+              <span id="splitRetidoVal" class="font-bold">- R$ 0</span>
+            </div>
+            <div class="flex justify-between text-sm font-bold text-blue-300 pt-2 border-t border-white/10">
+              <span>Caixa Líquido Disponível Real:</span>
+              <span id="splitLiquidoVal">R$ 0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DRE Gerencial Híbrida (Faturamento + Plano Financeiro De/Para) -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">DRE Gerencial Híbrida — Faturamento + Plano Financeiro</h2>
+            <p class="text-xs text-slate-500">1ª parte apurada pelo Faturamento (Receita, Impostos e CMV) + Despesas mapeadas da Classificação Financeira</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openDreMappingModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">
+              <i class="ph-bold ph-git-merge text-amber-300"></i>
+              <span>Configurar De/Para DRE</span>
+            </button>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200">Regime Competência</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2.5">Rubrica / Plano de Contas</th>
+                <th class="py-2.5 text-right">Valor (R$)</th>
+                <th class="py-2.5 text-right">AV (%)</th>
+              </tr>
+            </thead>
+            <tbody id="dreTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- ABA 3: COMPRAS & SUPRIMENTOS                                           -->
+    <!-- ====================================================================== -->
+    <section id="tab-compras" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Volume Comprado (Emissão Mês)</span>
+          <div id="compVolumeMes" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
+          <p id="compAbertoResumo" class="text-xs text-amber-700 font-semibold mt-1">Em aberto (pendente): R$ 0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Lead Time Médio Entrega</span>
+          <div id="compLeadTime" class="text-2xl font-bold text-blue-950 mt-1">0 dias</div>
+          <p class="text-xs text-slate-500 mt-1">Do pedido ao recebimento NRM</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">OTIF Fornecedores</span>
+          <div id="compOtif" class="text-2xl font-bold text-emerald-700 mt-1">0,0%</div>
+          <p class="text-xs text-slate-500 mt-1">Entregas no prazo e quantidade</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-1">Ranking de Fornecedores Homologados</h2>
+        <p class="text-xs text-slate-500 mb-4">Desempenho por volume de compras, prazo de entrega e pontualidade</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2.5">Fornecedor</th>
+                <th class="py-2.5 text-right">Volume Mês</th>
+                <th class="py-2.5 text-right">Lead Time</th>
+                <th class="py-2.5 text-right">OTIF</th>
+              </tr>
+            </thead>
+            <tbody id="suppliersTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- ABA 4: ESTOQUE & REPOSIÇÃO MRP                                         -->
+    <!-- ====================================================================== -->
+    <section id="tab-estoque" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Valor Total em Estoque</span>
+          <div id="estValorTotal" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1">Custo médio contábil</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Cobertura Média Global</span>
+          <div id="estCoberturaDias" class="text-2xl font-bold text-blue-950 mt-1">0 dias</div>
+          <p class="text-xs text-slate-500 mt-1">Baseado no consumo diário</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Itens em Ponto de Pedido</span>
+          <div id="estItensRuptura" class="text-2xl font-bold text-rose-700 mt-1">0 itens</div>
+          <p class="text-xs text-rose-600 font-semibold mt-1">Sugestão automática de compra</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Cobertura de Estoque & Sugestão MRP (Menor Lead Time Multi-Fornecedor)</h2>
+            <p class="text-xs text-slate-500">Cálculo inteligente considerando o fornecedor homologado mais rápido para cada SKU</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2.5">Produto (SKU)</th>
+                <th class="py-2.5 text-right">Saldo Disp.</th>
+                <th class="py-2.5 text-right">Consumo/Dia</th>
+                <th class="py-2.5 text-right">Cobertura</th>
+                <th class="py-2.5">Fornecedor + Rápido</th>
+                <th class="py-2.5 text-right">Sugestão Compra</th>
+                <th class="py-2.5 text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: GESTÃO DE USUÁRIOS & ROTEAMENTO MULTI-DW                          -->
+  <!-- ======================================================================== -->
+  <div id="usersModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-users-three text-amber-300 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">Cadastro de Usuários & Roteamento Automático de DW</h3>
+            <p class="text-[11px] text-slate-300">Ao logar com o e-mail cadastrado (ex: <code class="text-emerald-300">bi@regatec.com.br</code>), o BI aponta direto para o DW vinculado</p>
+          </div>
+        </div>
+        <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 text-xs">
+        <form onsubmit="saveAppUser(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="font-bold text-slate-900 flex items-center gap-1.5">
+            <i class="ph-bold ph-user-plus text-blue-900"></i>
+            <span>Adicionar ou Atualizar Usuário / Cliente</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Nome / Empresa</label>
+              <input id="usrNameInput" type="text" required placeholder="Ex: Diretoria Regatec" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">E-mail de Login</label>
+              <input id="usrEmailInput" type="email" required placeholder="bi@regatec.com.br" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Senha de Acesso</label>
+              <input id="usrPassInput" type="password" placeholder="Mín. 4 caracteres" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Banco DW (SQL Server)</label>
+              <input id="usrDwInput" type="text" required placeholder="Ex: REGATEC_DW" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Perfil de Acesso</label>
+              <select id="usrRoleInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold focus:outline-none">
+                <option value="ADMIN">ADMIN (Visão Total)</option>
+                <option value="MANAGER">MANAGER (Gerente Comercial)</option>
+                <option value="SELLER">SELLER (Vendedor)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Empresas Permitidas</label>
+              <input id="usrEmpInput" type="text" value="ALL" placeholder="ALL ou 1,2" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono bg-white focus:outline-none" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
+              <i class="ph-bold ph-floppy-disk"></i>
+              <span>Salvar Usuário & Ambiente</span>
+            </button>
+          </div>
+        </form>
+
+        <div>
+          <div class="font-bold text-slate-800 mb-2">Usuários Cadastrados no Sistema</div>
+          <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="py-2 px-3">Usuário / E-mail</th>
+                  <th class="py-2 px-3">Ambiente DW</th>
+                  <th class="py-2 px-3">Perfil</th>
+                  <th class="py-2 px-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: DE/PARA PLANO FINANCEIRO -> DRE GERENCIAL                         -->
+  <!-- ======================================================================== -->
+  <div id="dreMappingModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-git-merge text-amber-300 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">De/Para do Plano Financeiro Dataplace → DRE</h3>
+            <p class="text-[11px] text-slate-300">Receita Bruta, Impostos e CMV vêm do Faturamento; vincule aqui as contas de despesas</p>
+          </div>
+        </div>
+        <button onclick="closeDreMappingModal()" class="text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="saveDreMapping(event)" class="p-5 space-y-4 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <input id="dreMappingSearch" type="text" oninput="filterDreMappingRows()" placeholder="Filtrar conta por código ou nome..." class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-900" />
+          <span id="dreMappingCountBadge" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 font-bold text-slate-700">0 contas</span>
+        </div>
+
+        <div id="dreMappingListContainer" class="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeDreMappingModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
+            <i class="ph-bold ph-check-circle"></i>
+            <span>Salvar Mapeamento DRE</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: METAS POR VENDEDOR (SOMA = META GERAL DA EMPRESA)                 -->
+  <!-- ======================================================================== -->
+  <div id="goalsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-blue-950 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-target text-amber-300 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">Definição de Metas por Vendedor</h3>
+            <p id="goalsModalSubtitle" class="text-[11px] text-blue-200">A soma das metas individuais compõe a Meta Geral</p>
+          </div>
+        </div>
+        <button onclick="closeGoalsModal()" class="text-blue-200 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="saveSellerGoals(event)" class="p-5 space-y-4 text-xs">
+        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between">
+          <span class="font-bold text-blue-950">Meta Geral Consolidada da Equipe:</span>
+          <span id="goalsModalTotalCompany" class="text-base font-bold text-blue-950">R$ 0</span>
+        </div>
+
+        <div id="goalsInputsContainer" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeGoalsModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
+            <i class="ph-bold ph-floppy-disk"></i>
+            <span>Salvar Metas</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: CONEXÃO API PRODUÇÃO & DIAGNÓSTICO                                -->
+  <!-- ======================================================================== -->
+  <div id="dwModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-database text-emerald-400 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">Sessão Autenticada — Dataplace BI & Analytics</h3>
+            <p class="text-[11px] text-slate-400">Token JWT em memória (<code class="text-emerald-300">sessionStorage</code>) • Sem chaves no código-fonte</p>
+          </div>
+        </div>
+        <button onclick="closeDwModal()" class="text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Endpoint da API (Host):</label>
+            <input id="apiHostInput" type="text" value="https://bi.dataplace.com.br" readonly class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Banco DW Vinculado ao Token:</label>
+            <input id="apiDwInput" type="text" value="AMP_DW" readonly class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600" />
+          </div>
+        </div>
+
+        <div id="apiConnectionStatusBox" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-700 font-medium" id="apiConnectionStatusText">Aguardando autenticação do usuário...</span>
+            <span id="apiTokenBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">Não autenticado</span>
+          </div>
+          <div id="apiDiagnosticDetail" class="text-[11px] text-slate-500 font-mono break-all hidden"></div>
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+          <button onclick="logoutSession()" class="px-3.5 py-2 rounded-xl border border-rose-200 font-bold text-rose-700 hover:bg-rose-50">
+            Trocar Usuário / Sair
+          </button>
+          <div class="flex gap-2">
+            <button onclick="closeDwModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Fechar</button>
+            <button onclick="connectAndSyncLiveApi()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1.5 shadow-sm">
+              <i class="ph-bold ph-arrows-clockwise"></i>
+              <span>Sincronizar Dados Agora</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: DATAPLACE AI COPILOT                                              -->
+  <!-- ======================================================================== -->
+  <div id="aiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-blue-950 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-sparkle text-amber-300 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">Dataplace AI — Copilot Executivo</h3>
+            <p class="text-[11px] text-blue-200">Diagnóstico instantâneo sobre os indicadores da unidade selecionada</p>
+          </div>
+        </div>
+        <button onclick="closeAiModal()" class="text-blue-200 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeAiModal()" class="px-4 py-2 rounded-xl bg-blue-950 text-white text-xs font-bold">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- TOAST NOTIFICATION                                                       -->
+  <!-- ======================================================================== -->
+  <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold">
+    <i class="ph-fill ph-check-circle text-emerald-400 text-base"></i>
+    <span id="toastMessage">Ação concluída!</span>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- LÓGICA JAVASCRIPT: CONEXÃO API MULTI-DW, USUÁRIOS, METAS & DRE           -->
+  <!-- ======================================================================== -->
+  <script>
+    const fmtBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val || 0);
+    const fmtPct = (val) => `${Number(val || 0).toFixed(1).replace('.', ',')}%`;
+
+    const demoConsolidated = {
+      vendas: {
+        emitidos: 1620000, emitidosQtd: 198,
+        faturado: 1380000, faturadoQtd: 172,
+        tendenciaFechamento: 2178000, metaMes: 2100000,
+        aberto: 410000, abertoQtd: 41,
+        margemPct: 33.4, margemValor: 460920,
+        historico: [
+          { mes: 'Set/26', emitidos: 1920, faturados: 1810, isTendencia: false },
+          { mes: 'Out/26', emitidos: 2050, faturados: 1940, isTendencia: false },
+          { mes: 'Nov/26', emitidos: 2180, faturados: 2060, isTendencia: false },
+          { mes: 'Dez (Atual)', emitidos: 1620, faturados: 1380, isTendencia: false },
+          { mes: 'Tendência', emitidos: 2340, faturados: 2178, isTendencia: true }
+        ],
+        vendedores: [
+          { id: '1', nome: 'Carlos Eduardo (SP)', meta: 620000, realizado: 485000, emitidos: 560000, emitidosQtd: 64, faturadoQtd: 56, aberto: 135000, abertoQtd: 14, margem: 34.8 },
+          { id: '2', nome: 'Fernanda Lima (PR)', meta: 540000, realizado: 410000, emitidos: 475000, emitidosQtd: 55, faturadoQtd: 49, aberto: 112000, abertoQtd: 11, margem: 33.1 },
+          { id: '3', nome: 'Roberto Alves (MG)', meta: 490000, realizado: 295000, emitidos: 345000, emitidosQtd: 44, faturadoQtd: 38, aberto: 98000, abertoQtd: 9, margem: 31.2 },
+          { id: '4', nome: 'Juliana Costa (Key Acc)', meta: 450000, realizado: 190000, emitidos: 240000, emitidosQtd: 35, faturadoQtd: 29, aberto: 65000, abertoQtd: 7, margem: 35.6 }
+        ],
+        topClientes: [
+          { cliente: 'Metalúrgica Horizonte S/A', seller: 'Carlos Eduardo (SP)', faturamento: 245000, share: 17.8, margem: 35.2, cresc: '+14%' },
+          { cliente: 'Distribuidora SulBrasil Ltda', seller: 'Fernanda Lima (PR)', faturamento: 198000, share: 14.3, margem: 32.8, cresc: '+9%' },
+          { cliente: 'Construtora Vale Verde S/A', seller: 'Roberto Alves (MG)', faturamento: 164000, share: 11.9, margem: 31.5, cresc: '+22%' },
+          { cliente: 'AutoPeças Mercosul Ind.', seller: 'Carlos Eduardo (SP)', faturamento: 142000, share: 10.3, margem: 34.0, cresc: '+6%' },
+          { cliente: 'Engenharia & Montagens Alfa', seller: 'Juliana Costa (Key Acc)', faturamento: 118000, share: 8.6, margem: 36.4, cresc: '+18%' }
+        ],
+        inativos: [
+          { cliente: 'Indústria Mecânica Paulista', seller: 'Carlos Eduardo (SP)', cidade: 'Campinas/SP', ultima: '112d atrás', ticket: 42000, dias: 112 },
+          { cliente: 'Comercial Ferragens Paraná', seller: 'Fernanda Lima (PR)', cidade: 'Londrina/PR', ultima: '98d atrás', ticket: 31500, dias: 98 },
+          { cliente: 'Siderúrgica Minas Gerais', seller: 'Roberto Alves (MG)', cidade: 'Betim/MG', ultima: '134d atrás', ticket: 58000, dias: 134 }
+        ],
+        rfbLeads: [
+          { cnpj: '44.192.810/0001-12', razao: 'Aços & Estruturas Campinas S/A', cnae: '2511-0/00 - Estruturas Metálicas', cidade: 'Campinas', uf: 'SP', capital: 4500000, score: 96 },
+          { cnpj: '31.884.209/0001-45', razao: 'Indústria de Máquinas Araucária Ltda', cnae: '2829-1/99 - Máquinas Industriais', cidade: 'Curitiba', uf: 'PR', capital: 2800000, score: 93 },
+          { cnpj: '19.504.331/0001-88', razao: 'Metalquímica Contagem Industrial', cnae: '2599-3/99 - Produtos de Metal', cidade: 'Contagem', uf: 'MG', capital: 3200000, score: 91 },
+          { cnpj: '52.710.944/0001-03', razao: 'Tecnomecânica Sorocaba Eireli', cnae: '2539-0/01 - Usinagem e Solda', cidade: 'Sorocaba', uf: 'SP', capital: 1950000, score: 89 }
+        ]
+      },
+      financeiro: {
+        receber: 1840000, pagar: 920000, inadimplencia: 3.1,
+        fluxoSemanas: [
+          { semana: 'Semana 1', entradas: 480000, saidas: 240000, compras: 110000 },
+          { semana: 'Semana 2', entradas: 430000, saidas: 215000, compras: 145000 },
+          { semana: 'Semana 3', entradas: 510000, saidas: 260000, compras: 120000 },
+          { semana: 'Semana 4', entradas: 420000, saidas: 205000, compras: 95000 }
+        ],
+        dre: [
+          { rubrica: '1. Receita Operacional Bruta', valor: 1380000, tipo: 'header' },
+          { rubrica: '(-) Impostos sobre Vendas (ICMS, PIS/COFINS, IPI)', valor: -248400, tipo: 'normal' },
+          { rubrica: '(=) Receita Operacional Líquida', valor: 1131600, tipo: 'subtotal' },
+          { rubrica: '(-) Custo das Mercadorias / Produtos Vendidos (CMV)', valor: -670680, tipo: 'normal' },
+          { rubrica: '(=) Lucro Bruto / Margem de Contribuição', valor: 460920, tipo: 'subtotal' },
+          { rubrica: '(-) Despesas Comerciais (Comissões, Fretes & Marketing)', valor: -112400, tipo: 'normal' },
+          { rubrica: '(-) Despesas Administrativas (Folha Adm, TI & Serviços)', valor: -94800, tipo: 'normal' },
+          { rubrica: '(-) Despesas Fixas & Ocupação (Aluguel, Energia & Telecom)', valor: -54300, tipo: 'normal' },
+          { rubrica: '(=) Lucro Líquido Operacional (EBITDA / DRE)', valor: 199420, tipo: 'total' }
+        ]
+      },
+      compras: {
+        mes: 540000, aberto: 195000, leadtime: 7.4, otif: 94.2,
+        fornecedores: [
+          { nome: 'Gerdau Aços Longos S/A', volume: 215000, lt: 5, otif: 97.5 },
+          { nome: 'Usiminas Soluções Industriais', volume: 168000, lt: 7, otif: 94.0 },
+          { nome: 'SKF Rolamentos do Brasil', volume: 94000, lt: 9, otif: 91.2 },
+          { nome: 'Weg Equipamentos Elétricos', volume: 63000, lt: 10, otif: 93.8 }
+        ]
+      },
+      estoque: {
+        valor: 2490000, cobertura: 38, ruptura: 3,
+        itens: [
+          { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', saldo: 140, consumo: 22.5, lt: 5, fornecedor: 'Gerdau Aços Longos', sugestao: 310 },
+          { codigo: 'CP-2088', nome: 'Rolamento Autocompensador 22210', saldo: 38, consumo: 4.2, lt: 8, fornecedor: 'SKF Rolamentos', sugestao: 60 },
+          { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', saldo: 12, consumo: 1.5, lt: 10, fornecedor: 'Weg Equipamentos', sugestao: 25 },
+          { codigo: 'AC-4015', nome: 'Eletrodo Revestido E7018 3,25mm', saldo: 850, consumo: 18.0, lt: 4, fornecedor: 'ESAB Brasil', sugestao: 0 }
+        ]
+      }
+    };
+
+    const database = {
+      CONSOLIDATED: JSON.parse(JSON.stringify(demoConsolidated)),
+      consolidated: JSON.parse(JSON.stringify(demoConsolidated))
+    };
+
+    const rolePolicies = {
+      ADMIN: { label: 'Diretor / Admin (Visão 100%)', allowedSellers: ['ALL'], canSeeCorporateTabs: true },
+      MANAGER: { label: 'Gerente Comercial (Equipe: Carlos Eduardo + Fernanda Lima)', allowedSellers: ['Carlos Eduardo (SP)', 'Fernanda Lima (PR)'], canSeeCorporateTabs: false },
+      SELLER: { label: 'Vendedor (Carteira Exclusiva: Carlos Eduardo)', allowedSellers: ['Carlos Eduardo (SP)'], canSeeCorporateTabs: false }
+    };
+
+    const periodConfigs = {
+      '2026-12': { label: 'Dezembro/2026', statusLabel: 'Atual — Em andamento', isCurrent: true, factor: 1.00 },
+      '2026-11': { label: 'Novembro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.49 },
+      '2026-10': { label: 'Outubro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.41 },
+      '2026-09': { label: 'Setembro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.31 }
+    };
+
+    let currentCompanyKey = 'CONSOLIDATED';
+    let currentRoleKey = 'ADMIN';
+    let currentPeriodKey = '2026-12';
+
+    const DRE_GROUPS = [
+      { id: 'IGNORE', label: 'Ignorar na DRE (Transferência / Já no Faturamento)' },
+      { id: 'DESP_COMERCIAL', label: '(-) Despesas Comerciais' },
+      { id: 'DESP_ADM', label: '(-) Despesas Administrativas' },
+      { id: 'DESP_FIXA', label: '(-) Despesas Fixas & Ocupação' },
+      { id: 'RES_FINANCEIRO', label: '(+/-) Resultado Financeiro / Outras Receitas' }
+    ];
+
+    function getDreMappingStorageKey() {
+      const dw = liveApiState.enabled ? liveApiState.dwDatabase : 'DEMO';
+      return `dp_bi_dre_map::${dw}::${currentCompanyKey}`;
+    }
+
+    function getSavedDreMapping() {
+      try {
+        return JSON.parse(localStorage.getItem(getDreMappingStorageKey()) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function inferDefaultDreGroup(codigo, rubrica) {
+      const txt = `${codigo || ''} ${rubrica || ''}`.toLowerCase();
+      if (/comiss|frete|market|venda|propag|comerc/.test(txt)) return 'DESP_COMERCIAL';
+      if (/alug|energ|agua|telef|internet|ocup|condom|iptu|segur/.test(txt)) return 'DESP_FIXA';
+      if (/juros|tarif|banc|iof|rendim|financ|descont/.test(txt)) return 'RES_FINANCEIRO';
+      if (/folha|salari|admin|contab|jurid|ti|softw|escrit|honor/.test(txt)) return 'DESP_ADM';
+      return 'IGNORE';
+    }
+
+    function buildHybridDreRows(vApi, dreRawAccounts) {
+      const recBruta = Number(vApi.mes || 0);
+      const impostos = Number(vApi.impostosVendas || 0);
+      const recLiquida = Number(vApi.receitaLiquida || Math.max(0, recBruta - impostos));
+      const cmv = Number(vApi.cmv || 0);
+      const lucroBruto = recLiquida - cmv;
+
+      const mapping = getSavedDreMapping();
+      const hasAnyMapped = Object.values(mapping).some(v => v && v !== 'IGNORE');
+
+      let despComercial = 0;
+      let despAdm = 0;
+      let despFixa = 0;
+      let resFinanceiro = 0;
+
+      (dreRawAccounts || []).forEach(acc => {
+        const code = String(acc.Codigo || acc.Rubrica);
+        const val = Math.abs(Number(acc.Valor || 0));
+        const isReceita = /receit|credit|entr/i.test(acc.TipoConta || '');
+        const target = mapping[code] || 'IGNORE';
+
+        if (target === 'DESP_COMERCIAL') despComercial += val;
+        else if (target === 'DESP_ADM') despAdm += val;
+        else if (target === 'DESP_FIXA') despFixa += val;
+        else if (target === 'RES_FINANCEIRO') resFinanceiro += (isReceita ? val : -val);
+      });
+
+      const ebitda = lucroBruto - despComercial - despAdm - despFixa + resFinanceiro;
+
+      return [
+        { rubrica: '1. Receita Operacional Bruta (Faturamento)', valor: recBruta, tipo: 'header', pendente: false },
+        { rubrica: '(-) Impostos sobre Vendas (Destacados NF)', valor: -impostos, tipo: 'normal', pendente: false },
+        { rubrica: '(=) Receita Operacional Líquida', valor: recLiquida, tipo: 'subtotal', pendente: false },
+        { rubrica: '(-) Custo das Mercadorias / Produtos Vendidos (CMV)', valor: -cmv, tipo: 'normal', pendente: false },
+        { rubrica: '(=) Lucro Bruto / Margem de Contribuição', valor: lucroBruto, tipo: 'subtotal', pendente: false },
+        { rubrica: '(-) Despesas Comerciais (Plano Financeiro)', valor: -despComercial, tipo: 'normal', pendente: !hasAnyMapped },
+        { rubrica: '(-) Despesas Administrativas (Plano Financeiro)', valor: -despAdm, tipo: 'normal', pendente: !hasAnyMapped },
+        { rubrica: '(-) Despesas Fixas & Ocupação (Plano Financeiro)', valor: -despFixa, tipo: 'normal', pendente: !hasAnyMapped },
+        { rubrica: '(+/-) Resultado Financeiro & Outras (Plano Financeiro)', valor: resFinanceiro, tipo: 'normal', pendente: !hasAnyMapped },
+        { rubrica: '(=) Resultado Operacional Líquido (DRE)', valor: ebitda, tipo: 'total', pendente: false }
+      ];
+    }
+
+    async function openDreMappingModal() {
+      const container = document.getElementById('dreMappingListContainer');
+      container.innerHTML = `<div class="p-6 text-center text-slate-500">Carregando plano financeiro do Dataplace...</div>`;
+      document.getElementById('dreMappingModal').classList.remove('hidden');
+      document.getElementById('dreMappingModal').classList.add('flex');
+
+      let contas = [];
+      let serverMapping = {};
+
+      if (liveApiState.enabled && liveApiState.token) {
+        try {
+          const url = `${liveApiState.host}/api/dre/plano-contas?enterpriseId=${encodeURIComponent(currentCompanyKey)}`;
+          const resp = await fetch(url, { headers: { Authorization: `Bearer ${liveApiState.token}` } });
+          if (resp.ok) {
+            const payload = await resp.json();
+            if (payload.sucesso) {
+              contas = payload.contas || [];
+              serverMapping = payload.mapeamento || {};
+              localStorage.setItem(getDreMappingStorageKey(), JSON.stringify({ ...serverMapping, ...getSavedDreMapping() }));
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (contas.length === 0) {
+        contas = [
+          { Codigo: '3.01.01', Rubrica: 'Comissões sobre Vendas', TipoConta: 'Despesa', VolumeTotal: 68400 },
+          { Codigo: '3.01.02', Rubrica: 'Fretes e Logística de Entrega', TipoConta: 'Despesa', VolumeTotal: 44000 },
+          { Codigo: '3.02.01', Rubrica: 'Folha de Pagamento Administrativa', TipoConta: 'Despesa', VolumeTotal: 71200 },
+          { Codigo: '3.02.05', Rubrica: 'Sistemas, TI e Telecomunicações', TipoConta: 'Despesa', VolumeTotal: 23600 },
+          { Codigo: '3.03.01', Rubrica: 'Aluguel e Condomínio Industrial', TipoConta: 'Despesa', VolumeTotal: 38500 },
+          { Codigo: '3.03.02', Rubrica: 'Energia Elétrica e Água', TipoConta: 'Despesa', VolumeTotal: 15800 },
+          { Codigo: '4.01.01', Rubrica: 'Tarifas Bancárias e Juros', TipoConta: 'Despesa', VolumeTotal: 6200 },
+          { Codigo: '1.01.01', Rubrica: 'Receita de Venda de Mercadorias (Já lida no Faturamento)', TipoConta: 'Receita', VolumeTotal: 1380000 }
+        ];
+      }
+
+      renderDreMappingRows(contas);
+    }
+
+    function renderDreMappingRows(contas) {
+      const savedMap = getSavedDreMapping();
+      const container = document.getElementById('dreMappingListContainer');
+      document.getElementById('dreMappingCountBadge').innerText = `${contas.length} contas`;
+
+      if (contas.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-slate-400">Nenhuma conta encontrada.</div>`;
+        return;
+      }
+
+      container.innerHTML = contas.map(c => {
+        const code = String(c.Codigo || c.Rubrica);
+        const selectedGroup = savedMap[code] !== undefined
+          ? savedMap[code]
+          : inferDefaultDreGroup(c.Codigo, c.Rubrica);
+
+        return `
+          <div class="dre-map-row p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50" data-search="${code.toLowerCase()} ${(c.Rubrica || '').toLowerCase()}">
+            <div>
+              <div class="font-bold text-slate-900">
+                <span class="font-mono text-blue-900 mr-1.5">${c.Codigo || 'S/C'}</span>
+                <span>${c.Rubrica}</span>
+              </div>
+              <span class="text-[11px] text-slate-500">Tipo DW: <strong>${c.TipoConta || 'N/D'}</strong> • Histórico: ${fmtBRL(c.VolumeTotal || 0)}</span>
+            </div>
+            <select data-account-code="${code}" class="dre-map-select border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900">
+              ${DRE_GROUPS.map(g => `<option value="${g.id}" ${selectedGroup === g.id ? 'selected' : ''}>${g.label}</option>`).join('')}
+            </select>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterDreMappingRows() {
+      const q = (document.getElementById('dreMappingSearch').value || '').trim().toLowerCase();
+      document.querySelectorAll('.dre-map-row').forEach(row => {
+        const hay = row.dataset.search || '';
+        row.style.display = !q || hay.includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    function closeDreMappingModal() {
+      document.getElementById('dreMappingModal').classList.add('hidden');
+      document.getElementById('dreMappingModal').classList.remove('flex');
+    }
+
+    async function saveDreMapping(event) {
+      event.preventDefault();
+      const selects = document.querySelectorAll('.dre-map-select');
+      const mapObj = {};
+      selects.forEach(sel => {
+        mapObj[sel.dataset.accountCode] = sel.value;
+      });
+
+      localStorage.setItem(getDreMappingStorageKey(), JSON.stringify(mapObj));
+
+      if (liveApiState.enabled && liveApiState.token) {
+        try {
+          await fetch(`${liveApiState.host}/api/dre/de-para`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${liveApiState.token}`
+            },
+            body: JSON.stringify({
+              enterpriseId: currentCompanyKey,
+              mapeamento: mapObj
+            })
+          });
+          await fetchAndApplyLiveDashboard();
+        } catch (e) {}
+      }
+
+      closeDreMappingModal();
+      renderAll();
+      showToast('De/Para da DRE salvo e aplicado com sucesso!');
+    }
+
+    function getGoalsStorageKey() {
+      const dw = liveApiState.enabled ? liveApiState.dwDatabase : 'DEMO';
+      return `dp_bi_goals::${dw}::${currentCompanyKey}::${currentPeriodKey}`;
+    }
+
+    function getSavedSellerGoals() {
+      try {
+        return JSON.parse(localStorage.getItem(getGoalsStorageKey()) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    async function syncSellerGoalsFromApi() {
+      if (!liveApiState.enabled || !liveApiState.token) return;
+      try {
+        const [anoStr, mesStr] = currentPeriodKey.split('-');
+        const url = `${liveApiState.host}/api/metas?enterpriseId=${encodeURIComponent(currentCompanyKey)}&ano=${anoStr}&mes=${parseInt(mesStr, 10)}`;
+        const resp = await fetch(url, { headers: { Authorization: `Bearer ${liveApiState.token}` } });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.sucesso && data.metas) {
+            localStorage.setItem(getGoalsStorageKey(), JSON.stringify(data.metas));
+          }
+        }
+      } catch (e) {}
+    }
+
+    function openGoalsModal() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const savedGoals = getSavedSellerGoals();
+      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+      const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
+
+      document.getElementById('goalsModalSubtitle').innerText = `Período: ${pCfg.label} • A soma compõe a Meta Geral`;
+
+      const container = document.getElementById('goalsInputsContainer');
+      container.innerHTML = data.vendas.vendedores.map(s => {
+        const sellerKey = String(s.id || s.nome);
+        const currentMeta = savedGoals[sellerKey] !== undefined
+          ? Number(savedGoals[sellerKey])
+          : Math.round(s.meta * pFactor);
+        const sReal = Math.round(s.realizado * pFactor);
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-slate-900 block">${s.nome}</span>
+              <span class="text-[11px] text-slate-500">Faturado atual: <strong>${fmtBRL(sReal)}</strong></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400 font-bold">R$</span>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                data-seller-key="${sellerKey}"
+                value="${currentMeta}"
+                oninput="recalculateModalGoalsTotal()"
+                class="goal-seller-input w-36 border border-slate-300 rounded-xl px-3 py-1.5 text-right font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900"
+              />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      recalculateModalGoalsTotal();
+      document.getElementById('goalsModal').classList.remove('hidden');
+      document.getElementById('goalsModal').classList.add('flex');
+    }
+
+    function closeGoalsModal() {
+      document.getElementById('goalsModal').classList.add('hidden');
+      document.getElementById('goalsModal').classList.remove('flex');
+    }
+
+    function recalculateModalGoalsTotal() {
+      const inputs = document.querySelectorAll('.goal-seller-input');
+      let sum = 0;
+      inputs.forEach(inp => {
+        sum += Math.max(0, Number(inp.value || 0));
+      });
+      document.getElementById('goalsModalTotalCompany').innerText = fmtBRL(sum);
+    }
+
+    async function saveSellerGoals(event) {
+      event.preventDefault();
+      const inputs = document.querySelectorAll('.goal-seller-input');
+      const metasMap = {};
+      let metaGeralEmpresa = 0;
+
+      inputs.forEach(inp => {
+        const key = inp.dataset.sellerKey;
+        const val = Math.max(0, Number(inp.value || 0));
+        metasMap[key] = val;
+        metaGeralEmpresa += val;
+      });
+
+      localStorage.setItem(getGoalsStorageKey(), JSON.stringify(metasMap));
+
+      if (liveApiState.enabled && liveApiState.token) {
+        try {
+          const [anoStr, mesStr] = currentPeriodKey.split('-');
+          await fetch(`${liveApiState.host}/api/metas`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${liveApiState.token}`
+            },
+            body: JSON.stringify({
+              enterpriseId: currentCompanyKey,
+              ano: parseInt(anoStr, 10),
+              mes: parseInt(mesStr, 10),
+              metas: metasMap
+            })
+          });
+        } catch (e) {}
+      }
+
+      closeGoalsModal();
+      renderAll();
+      showToast(`Metas salvas! Nova Meta Geral da Empresa: ${fmtBRL(metaGeralEmpresa)}`);
+    }
+
+    const liveApiState = {
+      enabled: false,
+      host: 'https://bi.dataplace.com.br',
+      dwDatabase: 'AMP_DW',
+      token: null,
+      userEmail: null,
+      companiesLoaded: false
+    };
+
+    const monthShortNames = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+    async function handleWebLogin(event) {
+      event.preventDefault();
+      const email = document.getElementById('loginEmailInput').value.trim();
+      const password = document.getElementById('loginPasswordInput').value;
+      const host = (document.getElementById('loginHostInput')?.value || window.location.origin).trim().replace(/\/$/, '');
+      const errBox = document.getElementById('loginErrorBox');
+      const btn = document.getElementById('loginSubmitBtn');
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Autenticando...</span>';
+
+      try {
+        const resp = await fetch(`${host}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.sucesso || !data.token) {
+          throw new Error(data.erro || `Falha na autenticação (HTTP ${resp.status})`);
+        }
+
+        liveApiState.enabled = true;
+        liveApiState.host = host;
+        liveApiState.dwDatabase = data.dwDatabase || 'AMP_DW';
+        liveApiState.token = data.token;
+        liveApiState.userEmail = email;
+        liveApiState.companiesLoaded = false;
+
+        sessionStorage.setItem('dp_bi_session', JSON.stringify({
+          host: liveApiState.host,
+          dwDatabase: liveApiState.dwDatabase,
+          token: liveApiState.token,
+          userEmail: email,
+          role: data.role || 'ADMIN'
+        }));
+
+        document.getElementById('apiHostInput').value = liveApiState.host;
+        document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+
+        if (data.role && ['ADMIN', 'MANAGER', 'SELLER'].includes(data.role)) {
+          document.getElementById('roleSelector').value = data.role;
+          handleRoleChange();
+        }
+
+        document.getElementById('loginOverlay').classList.add('hidden');
+        await fetchAndApplyLiveDashboard();
+        renderAll();
+        showToast(`Bem-vindo, ${email}! Ambiente ${liveApiState.dwDatabase} carregado.`);
+      } catch (err) {
+        errBox.innerText = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="ph-bold ph-lock-key-open"></i><span>Entrar no Painel Executivo</span>';
+      }
+    }
+
+    let cachedAppUsers = [];
+
+    async function openUsersModal() {
+      document.getElementById('usersModal').classList.remove('hidden');
+      document.getElementById('usersModal').classList.add('flex');
+      await loadAppUsers();
+    }
+
+    function closeUsersModal() {
+      document.getElementById('usersModal').classList.add('hidden');
+      document.getElementById('usersModal').classList.remove('flex');
+    }
+
+    async function loadAppUsers() {
+      const tbody = document.getElementById('usersTableBody');
+      if (!liveApiState.enabled || !liveApiState.token) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-3 text-center text-slate-400">Conecte-se à API online para gerenciar os usuários do servidor.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-3 text-center text-slate-400">Carregando usuários...</td></tr>`;
+      try {
+        const resp = await fetch(`${liveApiState.host}/api/usuarios`, {
+          headers: { Authorization: `Bearer ${liveApiState.token}` }
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao carregar usuários');
+        cachedAppUsers = data.usuarios || [];
+        renderUsersTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-3 text-center text-rose-600 font-semibold">${err.message}</td></tr>`;
+      }
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      if (cachedAppUsers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-3 text-center text-slate-400">Nenhum usuário cadastrado.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = cachedAppUsers.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold text-slate-900">${u.nome}<span class="block text-[11px] font-normal text-slate-500">${u.email}</span></td>
+          <td class="py-2.5 px-3 font-mono font-bold text-blue-900">${u.dwDatabase}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-700">${u.role}</span></td>
+          <td class="py-2.5 px-3 text-right space-x-1.5">
+            <button type="button" onclick="editAppUser('${u.email}')" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-[11px]">Editar</button>
+            ${u.source === 'app' ? `<button type="button" onclick="deleteAppUser('${u.email}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">Excluir</button>` : `<span class="text-[10px] text-slate-400">Master</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editAppUser(email) {
+      const u = cachedAppUsers.find(item => item.email === email);
+      if (!u) return;
+      document.getElementById('usrNameInput').value = u.nome || '';
+      document.getElementById('usrEmailInput').value = u.email || '';
+      document.getElementById('usrPassInput').value = '';
+      document.getElementById('usrDwInput').value = u.dwDatabase || '';
+      document.getElementById('usrRoleInput').value = u.role || 'ADMIN';
+      document.getElementById('usrEmpInput').value = Array.isArray(u.allowedEnterprises) ? u.allowedEnterprises.join(',') : 'ALL';
+    }
+
+    async function saveAppUser(event) {
+      event.preventDefault();
+      if (!liveApiState.enabled || !liveApiState.token) {
+        showToast('Faça login online para salvar usuários.');
+        return;
+      }
+      const payload = {
+        nome: document.getElementById('usrNameInput').value.trim(),
+        email: document.getElementById('usrEmailInput').value.trim(),
+        password: document.getElementById('usrPassInput').value,
+        dwDatabase: document.getElementById('usrDwInput').value.trim(),
+        role: document.getElementById('usrRoleInput').value,
+        allowedEnterprises: document.getElementById('usrEmpInput').value.trim() || 'ALL'
+      };
+      try {
+        const resp = await fetch(`${liveApiState.host}/api/usuarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${liveApiState.token}` },
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.sucesso) throw new Error(data.erro || 'Falha ao salvar usuário');
+
+        document.getElementById('usrNameInput').value = '';
+        document.getElementById('usrEmailInput').value = '';
+        document.getElementById('usrPassInput').value = '';
+        document.getElementById('usrDwInput').value = '';
+        document.getElementById('usrEmpInput').value = 'ALL';
+
+        await loadAppUsers();
+        showToast(`Usuário ${payload.email} vinculado ao DW ${payload.dwDatabase}!`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function deleteAppUser(email) {
+      if (!liveApiState.enabled || !liveApiState.token) return;
+      try {
+        const resp = await fetch(`${liveApiState.host}/api/usuarios/${encodeURIComponent(email)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${liveApiState.token}` }
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao remover usuário');
+        await loadAppUsers();
+        showToast(`Usuário ${email} removido.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function enterOfflineDemoFromLogin() {
+      switchToDemoMode();
+      document.getElementById('loginOverlay').classList.add('hidden');
+    }
+
+    function logoutSession() {
+      sessionStorage.removeItem('dp_bi_session');
+      liveApiState.enabled = false;
+      liveApiState.token = null;
+      liveApiState.companiesLoaded = false;
+      document.getElementById('loginPasswordInput').value = '';
+      document.getElementById('loginErrorBox').classList.add('hidden');
+      closeDwModal();
+      document.getElementById('loginOverlay').classList.remove('hidden');
+    }
+
+    async function loadLiveCompanies() {
+      if (!liveApiState.token) throw new Error('Sessão expirada. Faça login novamente.');
+      const resp = await fetch(`${liveApiState.host}/api/empresas`, {
+        headers: { Authorization: `Bearer ${liveApiState.token}` }
+      });
+      if (resp.status === 401 || resp.status === 403) {
+        logoutSession();
+        throw new Error('Sessão expirada. Faça login novamente.');
+      }
+      const data = await resp.json();
+      if (resp.ok && data.sucesso && Array.isArray(data.empresas)) {
+        const selector = document.getElementById('companySelector');
+        const prevVal = selector.value;
+        selector.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (${data.empresas.length} Empresas)</option>` +
+          data.empresas.map(emp => {
+            const label = emp.Alias || emp.TradeName || emp.Name || `Empresa ${emp.Id}`;
+            return `<option value="${emp.Id}">${emp.Id} - ${label}</option>`;
+          }).join('');
+        if ([...selector.options].some(o => o.value === prevVal)) {
+          selector.value = prevVal;
+        } else {
+          selector.value = 'CONSOLIDATED';
+        }
+        currentCompanyKey = selector.value;
+        liveApiState.companiesLoaded = true;
+      }
+    }
+
+    async function fetchAndApplyLiveDashboard() {
+      if (!liveApiState.enabled || !liveApiState.token) return false;
+      const statusText = document.getElementById('apiConnectionStatusText');
+      const tokenBadge = document.getElementById('apiTokenBadge');
+      const diagDetail = document.getElementById('apiDiagnosticDetail');
+      const dwBtnLabel = document.getElementById('dwBtnLabel');
+      const dwDot = document.getElementById('dwStatusDot');
+
+      try {
+        if (dwBtnLabel) dwBtnLabel.innerText = `Sincronizando ${liveApiState.dwDatabase}...`;
+        if (!liveApiState.companiesLoaded) await loadLiveCompanies();
+        await syncSellerGoalsFromApi();
+
+        const [anoStr, mesStr] = currentPeriodKey.split('-');
+        const enterpriseParam = (currentCompanyKey === 'consolidated' || currentCompanyKey === 'CONSOLIDATED')
+          ? 'CONSOLIDATED'
+          : currentCompanyKey;
+        const url = `${liveApiState.host}/api/dashboard?enterpriseId=${encodeURIComponent(enterpriseParam)}&ano=${anoStr}&mes=${parseInt(mesStr, 10)}`;
+
+        const resp = await fetch(url, {
+          headers: { Authorization: `Bearer ${liveApiState.token}` }
+        });
+        if (resp.status === 401 || resp.status === 403) {
+          logoutSession();
+          throw new Error('Sessão expirada ou sem permissão.');
+        }
+        const payload = await resp.json();
+        if (!resp.ok || !payload.sucesso || !payload.dados) {
+          throw new Error(payload.erro || `HTTP ${resp.status} ao consultar /api/dashboard`);
+        }
+
+        const d = payload.dados;
+        const vApi = d.vendas || {};
+        const fatBruto = Number(vApi.mes || 0);
+        const emitBruto = Number(vApi.pedidosEmitidosValor || 0);
+        const abertoBruto = Number(vApi.pedidosAbertoValor || 0);
+        const margemNom = Number(vApi.margemNominal || 0);
+        const margemPctCalc = fatBruto > 0 ? +((margemNom / fatBruto) * 100).toFixed(1) : 0;
+
+        const histApi = (vApi.historicoTrimestre || []).map(h => ({
+          mes: `${monthShortNames[h.Mes] || h.Mes}/${String(h.Ano).slice(-2)}`,
+          emitidos: Math.round((Number(h.ValorFaturadoBruto || 0) * 1.1) / 1000),
+          faturados: Math.round(Number(h.ValorFaturadoBruto || 0) / 1000),
+          isTendencia: false
+        }));
+        const diaAtual = new Date().getDate() || 19;
+        const fatorRunRate = diaAtual < 28 ? (30 / diaAtual) : 1.05;
+        const tendenciaProj = Math.round(fatBruto * fatorRunRate);
+        if (histApi.length > 0) {
+          histApi.push({
+            mes: 'Tendência',
+            emitidos: Math.round((emitBruto * fatorRunRate) / 1000),
+            faturados: Math.round(tendenciaProj / 1000),
+            isTendencia: true
+          });
+        }
+
+        const vendedoresApi = (vApi.vendedores || []).map(s => {
+          const real = Number(s.FaturamentoRealizado || 0);
+          const mNom = Number(s.MargemNominal || 0);
+          return {
+            id: String(s.SellerId || s.VendedorNome),
+            nome: s.VendedorNome || `Vendedor ${s.SellerId}`,
+            meta: Math.max(10000, Math.round(real * 1.05)),
+            realizado: real,
+            emitidos: Math.round(real * 1.12),
+            emitidosQtd: Number(s.QtdPedidos || 0),
+            faturadoQtd: Number(s.QtdPedidos || 0),
+            aberto: Math.round(real * 0.12),
+            abertoQtd: Math.max(1, Math.round(Number(s.QtdPedidos || 0) * 0.15)),
+            margem: real > 0 ? +((mNom / real) * 100).toFixed(1) : 0
+          };
+        });
+
+        const topClientesApi = (vApi.topClientes || []).map(c => {
+          const fatC = Number(c.Faturamento || 0);
+          const mC = Number(c.MargemNominal || 0);
+          return {
+            cliente: c.ClienteNome || `Cliente ${c.CustomerId}`,
+            seller: 'Carteira DW',
+            faturamento: fatC,
+            share: fatBruto > 0 ? +((fatC / fatBruto) * 100).toFixed(1) : 0,
+            margem: fatC > 0 ? +((mC / fatC) * 100).toFixed(1) : 0,
+            cresc: 'Ativo'
+          };
+        });
+
+        const inativosApi = (vApi.inativos || []).map(c => ({
+          cliente: c.RazaoSocial || `Cliente ${c.CustomerId}`,
+          seller: 'Carteira DW',
+          cidade: `${c.Cidade || '-'}/${c.UF || '-'}`,
+          ultima: `${c.DiasInativo}d atrás`,
+          ticket: 0,
+          dias: Number(c.DiasInativo || 0)
+        }));
+
+        const finResumo = (d.financeiro && d.financeiro.resumoAberto) || [];
+        const totalReceber = finResumo
+          .filter(r => /receb/i.test(r.FinancialType || ''))
+          .reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
+        const totalPagar = finResumo
+          .filter(r => /pag/i.test(r.FinancialType || ''))
+          .reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
+
+        const dreApiRaw = (d.financeiro && d.financeiro.dre) || [];
+        const dreMapped = buildHybridDreRows(vApi, dreApiRaw);
+
+        const estItensApi = ((d.estoque && d.estoque.itens) || []).map(item => {
+          const saldo = Number(item.EstoqueDisponivel || 0);
+          const cons = Number(item.ConsumoDiario || 0);
+          const lt = Math.round(Number(item.MenorLeadTimeDias || 10));
+          const sug = saldo < cons * (lt + 15) ? Math.max(0, Math.round(cons * (lt + 15) - saldo)) : 0;
+          return {
+            codigo: String(item.ProductId || ''),
+            nome: item.ProdutoNome || 'Produto DW',
+            saldo,
+            consumo: +cons.toFixed(1),
+            lt,
+            fornecedor: item.FornecedorMaisRapido || 'Fornecedor Padrão',
+            sugestao: sug
+          };
+        });
+
+        const comprasAbertoVal = Number(d.compras?.aberto ?? d.compras?.mes ?? 0);
+
+        database[currentCompanyKey] = {
+          vendas: {
+            emitidos: emitBruto,
+            emitidosQtd: Number(vApi.pedidosEmitidosQtd || 0),
+            faturado: fatBruto,
+            faturadoQtd: Number(vApi.pedidos || 0),
+            tendenciaFechamento: tendenciaProj,
+            metaMes: Math.round(fatBruto * 1.15) || 100000,
+            aberto: abertoBruto,
+            abertoQtd: Number(vApi.pedidosAbertoQtd || 0),
+            margemPct: margemPctCalc,
+            margemValor: margemNom,
+            historico: histApi.length > 0 ? histApi : demoConsolidated.vendas.historico,
+            vendedores: vendedoresApi,
+            topClientes: topClientesApi,
+            inativos: inativosApi,
+            rfbLeads: demoConsolidated.vendas.rfbLeads
+          },
+          financeiro: {
+            receber: totalReceber,
+            pagar: totalPagar,
+            inadimplencia: 3.2,
+            fluxoSemanas: [
+              { semana: 'Semana 1', entradas: Math.round(totalReceber * 0.28), saidas: Math.round(totalPagar * 0.26), compras: Math.round(comprasAbertoVal * 0.25) },
+              { semana: 'Semana 2', entradas: Math.round(totalReceber * 0.24), saidas: Math.round(totalPagar * 0.25), compras: Math.round(comprasAbertoVal * 0.30) },
+              { semana: 'Semana 3', entradas: Math.round(totalReceber * 0.26), saidas: Math.round(totalPagar * 0.27), compras: Math.round(comprasAbertoVal * 0.25) },
+              { semana: 'Semana 4', entradas: Math.round(totalReceber * 0.22), saidas: Math.round(totalPagar * 0.22), compras: Math.round(comprasAbertoVal * 0.20) }
+            ],
+            dre: dreMapped
+          },
+          compras: {
+            mes: Number(d.compras?.mes || 0),
+            aberto: comprasAbertoVal,
+            leadtime: 8.0,
+            otif: 92.0,
+            fornecedores: demoConsolidated.compras.fornecedores
+          },
+          estoque: {
+            valor: demoConsolidated.estoque.valor,
+            cobertura: 35,
+            ruptura: estItensApi.filter(i => i.sugestao > 0).length,
+            itens: estItensApi.length > 0 ? estItensApi : demoConsolidated.estoque.itens
+          }
+        };
+
+        if (dwBtnLabel) dwBtnLabel.innerText = `API: ${liveApiState.dwDatabase} (Online)`;
+        if (dwDot) dwDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        if (statusText) statusText.innerHTML = `Conectado em tempo real ao banco <strong>${liveApiState.dwDatabase}</strong>`;
+        if (tokenBadge) {
+          tokenBadge.innerText = 'JWT Ativo • Online';
+          tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        }
+        if (diagDetail) {
+          const sqlNotes = Array.isArray(payload.diagnosticoSql) && payload.diagnosticoSql.length > 0
+            ? ` | Avisos SQL: ${payload.diagnosticoSql.join(' ; ')}`
+            : ' | Todas as consultas DW OK';
+          diagDetail.innerText = `Endpoint: ${url} | Faturamento: ${fmtBRL(fatBruto)}${sqlNotes}`;
+          diagDetail.classList.remove('hidden');
+        }
+        return true;
+      } catch (err) {
+        if (dwBtnLabel) dwBtnLabel.innerText = 'API: Verificar Conexão';
+        if (dwDot) dwDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (statusText) statusText.innerHTML = `Modo Demonstração Local ativo (<span class="text-rose-600 font-bold">Falha ao acessar API</span>)`;
+        if (tokenBadge) {
+          tokenBadge.innerText = 'Offline / CORS';
+          tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+        }
+        if (diagDetail) {
+          diagDetail.innerText = `Detalhe técnico: ${err.message}`;
+          diagDetail.classList.remove('hidden');
+        }
+        const selector = document.getElementById('companySelector');
+        if (selector && selector.options.length <= 1) {
+          selector.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (Base Demonstração)</option>`;
+        }
+        return false;
+      }
+    }
+
+    async function connectAndSyncLiveApi() {
+      if (!liveApiState.token) {
+        logoutSession();
+        return;
+      }
+      liveApiState.enabled = true;
+      liveApiState.companiesLoaded = false;
+      const ok = await fetchAndApplyLiveDashboard();
+      renderAll();
+      if (ok) {
+        showToast(`Sincronizado com o DW ${liveApiState.dwDatabase}!`);
+        closeDwModal();
+      } else {
+        showToast('Não foi possível sincronizar — veja o detalhe no modal.');
+      }
+    }
+
+    function switchToDemoMode() {
+      liveApiState.enabled = false;
+      currentCompanyKey = 'CONSOLIDATED';
+      database.CONSOLIDATED = JSON.parse(JSON.stringify(demoConsolidated));
+      const selector = document.getElementById('companySelector');
+      selector.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (Base Demonstração)</option>`;
+      document.getElementById('dwBtnLabel').innerText = 'Modo Demo';
+      renderAll();
+      closeDwModal();
+      showToast('Alternado para base de demonstração.');
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = isActive
+          ? 'tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-950 text-white shadow-sm whitespace-nowrap transition'
+          : 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition';
+      });
+    }
+
+    async function handleCompanyChange() {
+      currentCompanyKey = document.getElementById('companySelector').value;
+      if (liveApiState.enabled) {
+        await fetchAndApplyLiveDashboard();
+      }
+      renderAll();
+    }
+
+    async function handlePeriodChange() {
+      currentPeriodKey = document.getElementById('periodSelector').value;
+      const pInfo = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+      const dot = document.getElementById('periodStatusDot');
+      if (dot) {
+        dot.className = pInfo.isCurrent
+          ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse'
+          : 'w-2 h-2 rounded-full bg-slate-400';
+      }
+      if (liveApiState.enabled) {
+        await fetchAndApplyLiveDashboard();
+      }
+      renderAll();
+      showToast(`Período alterado para ${pInfo.label} (${pInfo.statusLabel})`);
+    }
+
+    function handleRoleChange() {
+      currentRoleKey = document.getElementById('roleSelector').value;
+      const policy = rolePolicies[currentRoleKey];
+      const banner = document.getElementById('rlsScopeBanner');
+      const scopeText = document.getElementById('rlsScopeText');
+      const goalsBtn = document.getElementById('btnOpenGoalsModal');
+      const usersBtn = document.getElementById('btnUsersManager');
+
+      if (goalsBtn) {
+        goalsBtn.style.display = currentRoleKey === 'SELLER' ? 'none' : 'flex';
+      }
+      if (usersBtn) {
+        usersBtn.style.display = currentRoleKey === 'ADMIN' ? 'flex' : 'none';
+      }
+
+      if (currentRoleKey === 'ADMIN') {
+        banner.classList.add('hidden');
+      } else {
+        banner.classList.remove('hidden');
+        scopeText.innerText = `Escopo Ativo: ${policy.label}`;
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const tab = btn.dataset.tab;
+        if (tab !== 'vendas') {
+          btn.style.display = policy.canSeeCorporateTabs ? 'flex' : 'none';
+        }
+      });
+
+      if (!policy.canSeeCorporateTabs) switchTab('vendas');
+      renderAll();
+    }
+
+    function renderAll() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      if (!data) return;
+
+      const policy = rolePolicies[currentRoleKey];
+      const isAllSellers = policy.allowedSellers.includes('ALL');
+      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+      const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
+      const savedGoals = getSavedSellerGoals();
+
+      const sellersWithGoals = data.vendas.vendedores.map(s => {
+        const sellerKey = String(s.id || s.nome);
+        const effectiveMeta = savedGoals[sellerKey] !== undefined
+          ? Number(savedGoals[sellerKey])
+          : Math.round(s.meta * pFactor);
+        return { ...s, effectiveMeta };
+      });
+
+      const filteredSellers = isAllSellers
+        ? sellersWithGoals
+        : sellersWithGoals.filter(s => policy.allowedSellers.includes(s.nome));
+
+      const ratio = isAllSellers
+        ? 1
+        : (filteredSellers.reduce((acc, s) => acc + s.realizado, 0) / Math.max(1, data.vendas.faturado));
+
+      const emitidosVal = Math.round(data.vendas.emitidos * ratio * pFactor);
+      const emitidosQtd = Math.max(1, Math.round(data.vendas.emitidosQtd * ratio * pFactor));
+      const faturadoVal = Math.round(data.vendas.faturado * ratio * pFactor);
+      const faturadoQtd = Math.max(1, Math.round(data.vendas.faturadoQtd * ratio * pFactor));
+      const tendenciaVal = Math.round(data.vendas.tendenciaFechamento * ratio * pFactor);
+      const abertoVal = Math.round(data.vendas.aberto * ratio * (pCfg.isCurrent ? 1 : 0.15));
+      const abertoQtd = Math.max(0, Math.round(data.vendas.abertoQtd * ratio * (pCfg.isCurrent ? 1 : 0.15)));
+      const margemVal = Math.round(data.vendas.margemValor * ratio * pFactor);
+
+      document.getElementById('kpiPedidosEmitidosValor').innerText = fmtBRL(emitidosVal);
+      document.getElementById('kpiPedidosEmitidosQtd').innerText = `${emitidosQtd} pedidos no período`;
+      document.getElementById('kpiFaturamentoValor').innerText = fmtBRL(faturadoVal);
+      document.getElementById('kpiFaturamentoQtd').innerText = `${faturadoQtd} faturados`;
+      document.getElementById('kpiTendenciaFechamento').innerText = pCfg.isCurrent
+        ? `Tendência: ${fmtBRL(tendenciaVal)}`
+        : `Fechado (${pCfg.label})`;
+      document.getElementById('kpiCarteiraAbertoValor').innerText = fmtBRL(abertoVal);
+      document.getElementById('kpiCarteiraAbertoQtd').innerText = `${abertoQtd} pedidos pendentes`;
+      document.getElementById('kpiMargemPct').innerText = fmtPct(data.vendas.margemPct);
+      document.getElementById('kpiMargemValor').innerText = `${fmtBRL(margemVal)} líquidos`;
+
+      const hist = data.vendas.historico.map(h => ({
+        ...h,
+        emitidos: Math.round(h.emitidos * ratio),
+        faturados: Math.round(h.faturados * ratio)
+      }));
+      const maxBar = Math.max(...hist.map(h => Math.max(h.emitidos, h.faturados)), 1);
+
+      document.getElementById('salesTrendChart').innerHTML = hist.map(h => {
+        const hEmit = Math.max(12, Math.round((h.emitidos / maxBar) * 185));
+        const hFat = Math.max(12, Math.round((h.faturados / maxBar) * 185));
+        const convPct = h.emitidos > 0 ? ((h.faturados / h.emitidos) * 100).toFixed(1).replace('.', ',') : '0,0';
+        const fatColor = h.isTendencia
+          ? 'bg-emerald-500 border-2 border-dashed border-emerald-700'
+          : 'bg-blue-950';
+
+        return `
+          <div class="group relative flex-1 flex flex-col items-center justify-end h-full cursor-pointer">
+            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 absolute -top-2 z-30 bg-slate-900 text-white text-[11px] rounded-xl p-2.5 shadow-xl border border-slate-700 w-44">
+              <div class="font-bold text-amber-300 border-b border-slate-700 pb-1 mb-1">${h.mes}</div>
+              <div class="flex justify-between"><span>Emitidos:</span><span class="font-bold">${fmtBRL(h.emitidos * 1000)}</span></div>
+              <div class="flex justify-between"><span>${h.isTendencia ? 'Projeção:' : 'Faturado:'}</span><span class="font-bold text-emerald-300">${fmtBRL(h.faturados * 1000)}</span></div>
+              <div class="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800"><span>Conversão:</span><span class="font-bold">${convPct}%</span></div>
+            </div>
+
+            <div class="flex items-end gap-1.5 w-full justify-center">
+              <div style="height: ${hEmit}px" class="w-4 sm:w-6 rounded-t-lg bg-slate-300 group-hover:bg-slate-400 bar-animate relative">
+                <span class="hidden sm:block absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-slate-500">${h.emitidos}k</span>
+              </div>
+              <div style="height: ${hFat}px" class="w-4 sm:w-6 rounded-t-lg ${fatColor} group-hover:brightness-110 bar-animate relative">
+                <span class="hidden sm:block absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold ${h.isTendencia ? 'text-emerald-700' : 'text-blue-950'}">${h.faturados}k</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('salesTrendLabels').innerHTML = hist.map(h => `
+        <span class="flex-1 text-center ${h.isTendencia ? 'text-emerald-700 font-bold' : ''}">${h.mes}</span>
+      `).join('');
+
+      const totalMetaEquipe = filteredSellers.reduce((acc, s) => acc + s.effectiveMeta, 0);
+      const totalRealEquipe = filteredSellers.reduce((acc, s) => acc + Math.round(s.realizado * pFactor), 0);
+      const pctEquipe = totalMetaEquipe > 0 ? ((totalRealEquipe / totalMetaEquipe) * 100).toFixed(1) : '0.0';
+      document.getElementById('teamAchievementBadge').innerText = `${pctEquipe.replace('.', ',')}% de ${fmtBRL(totalMetaEquipe)}`;
+
+      document.getElementById('sellersListContainer').innerHTML = filteredSellers.length === 0
+        ? `<p class="text-xs text-slate-500 py-4 text-center">Nenhum faturamento por vendedor encontrado neste período.</p>`
+        : filteredSellers.map(s => {
+            const sMeta = s.effectiveMeta;
+            const sReal = Math.round(s.realizado * pFactor);
+            const sEmit = Math.round(s.emitidos * pFactor);
+            const sAberto = Math.round(s.aberto * (pCfg.isCurrent ? 1 : 0.15));
+            const pct = sMeta > 0 ? Math.min(100, Math.round((sReal / sMeta) * 100)) : 0;
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-900">${s.nome}</span>
+                  <span class="text-xs font-bold ${pct >= 90 ? 'text-emerald-700' : 'text-blue-950'}">${pct}% de ${fmtBRL(sMeta)}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div style="width: ${pct}%" class="h-full rounded-full ${pct >= 90 ? 'bg-emerald-500' : 'bg-blue-900'} bar-animate"></div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                  <div><span class="text-slate-400 block">Emitidos</span><strong class="text-slate-700">${fmtBRL(sEmit)}</strong></div>
+                  <div><span class="text-slate-400 block">Faturado</span><strong class="text-blue-950">${fmtBRL(sReal)}</strong></div>
+                  <div><span class="text-slate-400 block">Em Aberto</span><strong class="text-amber-700">${fmtBRL(sAberto)}</strong></div>
+                  <div><span class="text-slate-400 block">Margem</span><strong class="text-emerald-700">${fmtPct(s.margem)}</strong></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const filteredTopClients = isAllSellers
+        ? data.vendas.topClientes
+        : data.vendas.topClientes.filter(c => policy.allowedSellers.includes(c.seller));
+
+      document.getElementById('topClientsBody').innerHTML = filteredTopClients.length === 0
+        ? `<tr><td colspan="4" class="py-4 text-center text-slate-400">Sem registros no período.</td></tr>`
+        : filteredTopClients.map(c => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 font-bold text-slate-800">${c.cliente}<span class="block text-[10px] font-normal text-slate-400">${c.seller}</span></td>
+              <td class="py-2.5 text-right font-bold text-slate-900">${fmtBRL(Math.round(c.faturamento * pFactor))}</td>
+              <td class="py-2.5 text-right font-semibold text-slate-600">${fmtPct(c.share)}</td>
+              <td class="py-2.5 text-right font-bold text-emerald-700">${fmtPct(c.margem)}</td>
+            </tr>
+          `).join('');
+
+      const filteredInativos = isAllSellers
+        ? data.vendas.inativos
+        : data.vendas.inativos.filter(c => policy.allowedSellers.includes(c.seller));
+
+      document.getElementById('inactiveClientsBody').innerHTML = filteredInativos.length === 0
+        ? `<tr><td colspan="3" class="py-4 text-center text-slate-400">Nenhum cliente inativo acima de 90 dias.</td></tr>`
+        : filteredInativos.map(c => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 font-bold text-slate-800">${c.cliente}<span class="block text-[10px] font-normal text-slate-500">${c.cidade}</span></td>
+              <td class="py-2.5 text-right font-bold text-rose-600">${c.ultima}</td>
+              <td class="py-2.5 text-right">
+                <button onclick="showToast('Tarefa de reativação criada para ${c.cliente}!')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-[11px]">
+                  Reativar
+                </button>
+              </td>
+            </tr>
+          `).join('');
+
+      renderRfbProspects();
+
+      const finRec = Math.round(data.financeiro.receber * pFactor);
+      const comprasCompromisso = data.compras.aberto !== undefined ? data.compras.aberto : data.compras.mes;
+      const finPag = Math.round((data.financeiro.pagar + comprasCompromisso) * pFactor);
+      const finSaldo = finRec - finPag;
+
+      document.getElementById('finReceberValor').innerText = fmtBRL(finRec);
+      document.getElementById('finPagarValor').innerText = fmtBRL(finPag);
+      document.getElementById('finSaldoValor').innerText = fmtBRL(finSaldo);
+      document.getElementById('finInadimplencia').innerText = fmtPct(data.financeiro.inadimplencia);
+
+      const maxFlow = Math.max(...data.financeiro.fluxoSemanas.map(w => Math.max(w.entradas, w.saidas + w.compras)), 1);
+      document.getElementById('cashFlowChart').innerHTML = data.financeiro.fluxoSemanas.map(w => {
+        const ent = Math.round(w.entradas * pFactor);
+        const sai = Math.round(w.saidas * pFactor);
+        const cmp = Math.round(w.compras * pFactor);
+        const saldoSem = ent - (sai + cmp);
+        const hEnt = Math.max(14, Math.round((w.entradas / maxFlow) * 165));
+        const hSai = Math.max(14, Math.round((w.saidas / maxFlow) * 165));
+        const hCmp = Math.max(10, Math.round((w.compras / maxFlow) * 165));
+
+        return `
+          <div class="group relative flex-1 flex flex-col items-center justify-end h-full cursor-pointer">
+            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 absolute -top-2 z-30 bg-slate-900 text-white text-[11px] rounded-xl p-2.5 shadow-xl border border-slate-700 w-48">
+              <div class="font-bold text-amber-300 border-b border-slate-700 pb-1 mb-1">${w.semana}</div>
+              <div class="flex justify-between"><span>Entradas (Receber):</span><span class="font-bold text-blue-300">${fmtBRL(ent)}</span></div>
+              <div class="flex justify-between"><span>Saídas (Pagar):</span><span class="font-bold text-rose-300">${fmtBRL(sai)}</span></div>
+              <div class="flex justify-between"><span>OCs em Aberto:</span><span class="font-bold text-amber-300">${fmtBRL(cmp)}</span></div>
+              <div class="flex justify-between text-[10px] pt-1 mt-1 border-t border-slate-800">
+                <span>Saldo Semana:</span>
+                <span class="font-bold ${saldoSem >= 0 ? 'text-blue-300' : 'text-rose-400'}">${fmtBRL(saldoSem)}</span>
+              </div>
+            </div>
+            <div class="flex items-end gap-1 justify-center w-full">
+              <div style="height: ${hEnt}px" class="w-3.5 sm:w-5 rounded-t-md bg-blue-600 group-hover:brightness-110 bar-animate"></div>
+              <div style="height: ${hSai}px" class="w-3.5 sm:w-5 rounded-t-md bg-rose-500 group-hover:brightness-110 bar-animate"></div>
+              <div style="height: ${hCmp}px" class="w-3.5 sm:w-5 rounded-t-md bg-amber-400 group-hover:brightness-110 bar-animate"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateSplitPayment();
+
+      const recBrutaDre = Math.abs(data.financeiro.dre[0]?.valor || 1) * pFactor;
+      document.getElementById('dreTableBody').innerHTML = data.financeiro.dre.map(row => {
+        const isPending = Boolean(row.pendente);
+        const val = Math.round(row.valor * pFactor);
+        const av = !isPending && recBrutaDre > 0
+          ? `${((Math.abs(val) / recBrutaDre) * 100).toFixed(1).replace('.', ',')}%`
+          : '—';
+        const trClass = row.tipo === 'total'
+          ? 'bg-blue-50/80 font-bold text-blue-950'
+          : (row.tipo === 'subtotal' || row.tipo === 'header' ? 'bg-slate-50 font-bold text-slate-900' : 'text-slate-700');
+        return `
+          <tr class="${trClass}">
+            <td class="py-2.5 px-2">${row.rubrica}</td>
+            <td class="py-2.5 px-2 text-right ${!isPending && val < 0 ? 'text-rose-700' : ''}">
+              ${isPending ? '<span class="text-[11px] font-normal italic text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">Mapear De/Para</span>' : fmtBRL(val)}
+            </td>
+            <td class="py-2.5 px-2 text-right text-slate-500">${av}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('compVolumeMes').innerText = fmtBRL(Math.round(data.compras.mes * pFactor));
+      const compAbertoEl = document.getElementById('compAbertoResumo');
+      if (compAbertoEl) {
+        compAbertoEl.innerText = `Em aberto (pendente): ${fmtBRL(Math.round(comprasCompromisso * pFactor))}`;
+      }
+      document.getElementById('compLeadTime').innerText = `${data.compras.leadtime} dias`;
+      document.getElementById('compOtif').innerText = fmtPct(data.compras.otif);
+
+      document.getElementById('suppliersTableBody').innerHTML = data.compras.fornecedores.map(f => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 font-bold text-slate-800">${f.nome}</td>
+          <td class="py-2.5 text-right font-bold text-slate-900">${fmtBRL(Math.round(f.volume * pFactor))}</td>
+          <td class="py-2.5 text-right font-semibold text-blue-900">${f.lt} dias</td>
+          <td class="py-2.5 text-right font-bold text-emerald-700">${fmtPct(f.otif)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('estValorTotal').innerText = fmtBRL(data.estoque.valor);
+      document.getElementById('estCoberturaDias').innerText = `${data.estoque.cobertura} dias`;
+      document.getElementById('estItensRuptura').innerText = `${data.estoque.ruptura} itens`;
+
+      document.getElementById('stockTableBody').innerHTML = data.estoque.itens.map(item => {
+        const cob = item.consumo > 0 ? Math.round(item.saldo / item.consumo) : 999;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 font-bold text-slate-800">${item.nome}<span class="block text-[10px] text-slate-400">${item.codigo}</span></td>
+            <td class="py-2.5 text-right font-semibold">${item.saldo} un</td>
+            <td class="py-2.5 text-right text-slate-600">${item.consumo}/dia</td>
+            <td class="py-2.5 text-right font-bold ${cob < 15 ? 'text-rose-600' : 'text-emerald-700'}">${cob}d</td>
+            <td class="py-2.5 font-semibold text-blue-900">${item.fornecedor} (${item.lt}d)</td>
+            <td class="py-2.5 text-right font-bold ${item.sugestao > 0 ? 'text-amber-700' : 'text-slate-400'}">${item.sugestao > 0 ? item.sugestao + ' un' : 'OK'}</td>
+            <td class="py-2.5 text-right">
+              ${item.sugestao > 0
+                ? `<button onclick="showToast('Solicitação de Compra gerada para ${item.codigo} (${item.sugestao} un)!')" class="px-2.5 py-1 rounded-lg bg-blue-950 text-white font-bold text-[11px]">Gerar OC</button>`
+                : `<span class="text-[11px] text-slate-400">Abastecido</span>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRfbProspects() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const uf = document.getElementById('rfbStateFilter').value;
+      const cnaeQuery = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
+
+      const leads = data.vendas.rfbLeads.filter(l => {
+        const matchUf = uf === 'ALL' || l.uf === uf;
+        const matchCnae = !cnaeQuery || l.cnae.toLowerCase().includes(cnaeQuery) || l.razao.toLowerCase().includes(cnaeQuery);
+        return matchUf && matchCnae;
+      });
+
+      document.getElementById('rfbProspectsBody').innerHTML = leads.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhuma empresa encontrada na base RFB para o filtro de CNAE/UF informado.</td></tr>`
+        : leads.map(l => `
+            <tr class="hover:bg-white/5">
+              <td class="py-3 px-4 font-bold text-white">${l.razao}<span class="block text-[10px] font-mono text-slate-400">${l.cnpj}</span></td>
+              <td class="py-3 px-4 text-slate-300">${l.cnae}</td>
+              <td class="py-3 px-4 text-slate-300">${l.cidade}/${l.uf}</td>
+              <td class="py-3 px-4 text-right font-bold text-amber-300">${fmtBRL(l.capital)}</td>
+              <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${l.score}%</span></td>
+              <td class="py-3 px-4 text-right">
+                <button onclick="showToast('Lead ${l.razao} enviado para prospecção no CRM!')" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[11px] hover:bg-amber-300">
+                  + Prospectar
+                </button>
+              </td>
+            </tr>
+          `).join('');
+    }
+
+    function updateSplitPayment() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+      const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
+      const rate = parseFloat(document.getElementById('splitRateSlider').value || '18');
+      const bruto = Math.round(data.financeiro.receber * pFactor);
+      const retido = Math.round(bruto * (rate / 100));
+      const liquido = bruto - retido;
+
+      document.getElementById('splitRateLabel').innerText = `${rate.toFixed(1).replace('.', ',')}%`;
+      document.getElementById('splitBrutoVal').innerText = fmtBRL(bruto);
+      document.getElementById('splitRetidoVal').innerText = `- ${fmtBRL(retido)}`;
+      document.getElementById('splitLiquidoVal').innerText = fmtBRL(liquido);
+    }
+
+    function openDwModal() {
+      document.getElementById('dwModal').classList.remove('hidden');
+      document.getElementById('dwModal').classList.add('flex');
+    }
+
+    function closeDwModal() {
+      document.getElementById('dwModal').classList.add('hidden');
+      document.getElementById('dwModal').classList.remove('flex');
+    }
+
+    function openAiModal() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      document.getElementById('aiInsightsContent').innerHTML = `
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+          <strong class="text-blue-950 block mb-1">1. Diagnóstico Comercial (${liveApiState.dwDatabase}):</strong>
+          Faturamento atual em <strong>${fmtBRL(data.vendas.faturado)}</strong> com margem de contribuição de <strong>${fmtPct(data.vendas.margemPct)}</strong> e carteira em aberto de <strong>${fmtBRL(data.vendas.aberto)}</strong>.
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+          <strong class="text-emerald-950 block mb-1">2. Fluxo de Caixa & Split Payment:</strong>
+          O saldo líquido projetado está positivo. Recomenda-se acompanhar a retenção de IBS/CBS no simulador financeiro para proteger o capital de giro.
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <strong class="text-amber-950 block mb-1">3. Ação Recomendada Agora:</strong>
+          Priorizar o faturamento dos pedidos em carteira aberta e acionar a reativação dos clientes inativos acima de 90 dias.
+        </div>
+      `;
+      document.getElementById('aiModal').classList.remove('hidden');
+      document.getElementById('aiModal').classList.add('flex');
+    }
+
+    function closeAiModal() {
+      document.getElementById('aiModal').classList.add('hidden');
+      document.getElementById('aiModal').classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').innerText = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    window.onload = async function () {
+      const saved = sessionStorage.getItem('dp_bi_session');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.token) {
+            liveApiState.enabled = true;
+            liveApiState.host = parsed.host || 'https://bi.dataplace.com.br';
+            liveApiState.dwDatabase = parsed.dwDatabase || 'AMP_DW';
+            liveApiState.token = parsed.token;
+            liveApiState.userEmail = parsed.userEmail || '';
+            document.getElementById('apiHostInput').value = liveApiState.host;
+            document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+            document.getElementById('loginOverlay').classList.add('hidden');
+            await fetchAndApplyLiveDashboard();
+          }
+        } catch (e) {
+          sessionStorage.removeItem('dp_bi_session');
+        }
+      }
+      renderAll();
+    };
+  </script>
+</body>
+</html>
