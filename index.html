@@ -44,7 +44,7 @@
   <!-- ======================================================================== -->
   <!-- TELA DE LOGIN CORPORATIVO (ROTEAMENTO AUTOMÁTICO POR E-MAIL -> DW)       -->
   <!-- ======================================================================== -->
-  <div id="loginOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="loginOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="p-6 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white">
         <div class="flex items-center gap-3 mb-3">
@@ -173,15 +173,22 @@
           </button>
         </nav>
 
-        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
+        <!-- Seletor de Período Flexível (Atalhos + Calendário Data Inicial e Final) -->
+        <div class="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
           <span id="periodStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <i class="ph-bold ph-calendar-blank text-blue-900 text-xs"></i>
-          <select id="periodSelector" onchange="handlePeriodChange()" class="bg-transparent text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none cursor-pointer">
-            <option value="2026-12">Dezembro/2026 (Atual)</option>
-            <option value="2026-11">Novembro/2026 (Fechado)</option>
-            <option value="2026-10">Outubro/2026 (Fechado)</option>
-            <option value="2026-09">Setembro/2026 (Fechado)</option>
+          <select id="periodPresetSelector" onchange="handlePresetChange()" class="bg-transparent text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none cursor-pointer pr-1">
+            <option value="CURRENT_MONTH">Mês Atual (Dez/2026)</option>
+            <option value="LAST_7_DAYS">Últimos 7 dias</option>
+            <option value="LAST_15_DAYS">Últimos 15 dias</option>
+            <option value="LAST_30_DAYS">Últimos 30 dias</option>
+            <option value="LAST_MONTH">Mês Anterior (Nov/2026)</option>
+            <option value="CUSTOM">Período Personalizado</option>
           </select>
+          <span class="text-slate-300">|</span>
+          <input id="startDateInput" type="date" onchange="handleCustomDateChange()" title="Data Inicial" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-900 cursor-pointer" />
+          <span class="text-[11px] font-bold text-slate-400">até</span>
+          <input id="endDateInput" type="date" onchange="handleCustomDateChange()" title="Data Final" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-900 cursor-pointer" />
         </div>
       </div>
     </div>
@@ -964,16 +971,76 @@
       SELLER: { label: 'Vendedor (Carteira Exclusiva: Carlos Eduardo)', allowedSellers: ['Carlos Eduardo (SP)'], canSeeCorporateTabs: false }
     };
 
-    const periodConfigs = {
-      '2026-12': { label: 'Dezembro/2026', statusLabel: 'Atual — Em andamento', isCurrent: true, factor: 1.00 },
-      '2026-11': { label: 'Novembro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.49 },
-      '2026-10': { label: 'Outubro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.41 },
-      '2026-09': { label: 'Setembro/2026', statusLabel: 'Mês Fechado', isCurrent: false, factor: 1.31 }
-    };
-
     let currentCompanyKey = 'CONSOLIDATED';
     let currentRoleKey = 'ADMIN';
-    let currentPeriodKey = '2026-12';
+    let currentPeriodRange = {
+      preset: 'CURRENT_MONTH',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      label: '01/12/2026 a 31/12/2026',
+      isCurrent: true,
+      factor: 1.0
+    };
+
+    function formatIsoToBr(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function toIsoDate(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function computePresetDates(preset) {
+      const now = new Date();
+      let start = new Date(now.getFullYear(), now.getMonth(), 1);
+      let end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      let isCurrent = true;
+
+      if (preset === 'LAST_7_DAYS') {
+        end = new Date(now);
+        start = new Date(now);
+        start.setDate(now.getDate() - 6);
+      } else if (preset === 'LAST_15_DAYS') {
+        end = new Date(now);
+        start = new Date(now);
+        start.setDate(now.getDate() - 14);
+      } else if (preset === 'LAST_30_DAYS') {
+        end = new Date(now);
+        start = new Date(now);
+        start.setDate(now.getDate() - 29);
+      } else if (preset === 'LAST_MONTH') {
+        start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        end = new Date(now.getFullYear(), now.getMonth(), 0);
+        isCurrent = false;
+      }
+
+      const startIso = toIsoDate(start);
+      const endIso = toIsoDate(end);
+      const daysDiff = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+      const factor = +(daysDiff / 30).toFixed(2);
+
+      return {
+        preset,
+        startDate: startIso,
+        endDate: endIso,
+        label: `${formatIsoToBr(startIso)} a ${formatIsoToBr(endIso)}`,
+        isCurrent,
+        factor
+      };
+    }
+
+    function initDefaultPeriodInputs() {
+      currentPeriodRange = computePresetDates('CURRENT_MONTH');
+      const sInp = document.getElementById('startDateInput');
+      const eInp = document.getElementById('endDateInput');
+      if (sInp) sInp.value = currentPeriodRange.startDate;
+      if (eInp) eInp.value = currentPeriodRange.endDate;
+    }
 
     const DRE_GROUPS = [
       { id: 'IGNORE', label: 'Ignorar na DRE (Transferência / Já no Faturamento)' },
@@ -1168,7 +1235,8 @@
 
     function getGoalsStorageKey() {
       const dw = liveApiState.enabled ? liveApiState.dwDatabase : 'DEMO';
-      return `dp_bi_goals::${dw}::${currentCompanyKey}::${currentPeriodKey}`;
+      const ym = (currentPeriodRange.endDate || '2026-12-01').slice(0, 7);
+      return `dp_bi_goals::${dw}::${currentCompanyKey}::${ym}`;
     }
 
     function getSavedSellerGoals() {
@@ -1182,7 +1250,7 @@
     async function syncSellerGoalsFromApi() {
       if (!liveApiState.enabled || !liveApiState.token) return;
       try {
-        const [anoStr, mesStr] = currentPeriodKey.split('-');
+        const [anoStr, mesStr] = (currentPeriodRange.endDate || '2026-12-01').split('-');
         const url = `${liveApiState.host}/api/metas?enterpriseId=${encodeURIComponent(currentCompanyKey)}&ano=${anoStr}&mes=${parseInt(mesStr, 10)}`;
         const resp = await fetch(url, { headers: { Authorization: `Bearer ${liveApiState.token}` } });
         if (resp.ok) {
@@ -1197,10 +1265,9 @@
     function openGoalsModal() {
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
       const savedGoals = getSavedSellerGoals();
-      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
-      const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
 
-      document.getElementById('goalsModalSubtitle').innerText = `Período: ${pCfg.label} • A soma compõe a Meta Geral`;
+      document.getElementById('goalsModalSubtitle').innerText = `Período: ${currentPeriodRange.label} • A soma compõe a Meta Geral`;
 
       const container = document.getElementById('goalsInputsContainer');
       container.innerHTML = data.vendas.vendedores.map(s => {
@@ -1268,7 +1335,7 @@
 
       if (liveApiState.enabled && liveApiState.token) {
         try {
-          const [anoStr, mesStr] = currentPeriodKey.split('-');
+          const [anoStr, mesStr] = (currentPeriodRange.endDate || '2026-12-01').split('-');
           await fetch(`${liveApiState.host}/api/metas`, {
             method: 'POST',
             headers: {
@@ -1478,6 +1545,7 @@
     function enterOfflineDemoFromLogin() {
       switchToDemoMode();
       document.getElementById('loginOverlay').classList.add('hidden');
+      document.getElementById('loginOverlay').classList.remove('flex');
     }
 
     function logoutSession() {
@@ -1489,6 +1557,7 @@
       document.getElementById('loginErrorBox').classList.add('hidden');
       closeDwModal();
       document.getElementById('loginOverlay').classList.remove('hidden');
+      document.getElementById('loginOverlay').classList.add('flex');
     }
 
     async function loadLiveCompanies() {
@@ -1532,11 +1601,11 @@
         if (!liveApiState.companiesLoaded) await loadLiveCompanies();
         await syncSellerGoalsFromApi();
 
-        const [anoStr, mesStr] = currentPeriodKey.split('-');
+        const [anoStr, mesStr] = (currentPeriodRange.endDate || '2026-12-01').split('-');
         const enterpriseParam = (currentCompanyKey === 'consolidated' || currentCompanyKey === 'CONSOLIDATED')
           ? 'CONSOLIDATED'
           : currentCompanyKey;
-        const url = `${liveApiState.host}/api/dashboard?enterpriseId=${encodeURIComponent(enterpriseParam)}&ano=${anoStr}&mes=${parseInt(mesStr, 10)}`;
+        const url = `${liveApiState.host}/api/dashboard?enterpriseId=${encodeURIComponent(enterpriseParam)}&startDate=${encodeURIComponent(currentPeriodRange.startDate)}&endDate=${encodeURIComponent(currentPeriodRange.endDate)}&ano=${anoStr}&mes=${parseInt(mesStr, 10)}`;
 
         const resp = await fetch(url, {
           headers: { Authorization: `Bearer ${liveApiState.token}` }
@@ -1623,8 +1692,8 @@
           .filter(r => /pag/i.test(r.FinancialType || ''))
           .reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
 
-        const dreApiRaw = (d.financeiro && d.financeiro.dre) || [];
-        const dreMapped = buildHybridDreRows(vApi, dreApiRaw);
+        const dreRawAccounts = (d.financeiro && d.financeiro.dre) || [];
+        const dreMapped = buildHybridDreRows(vApi, dreRawAccounts);
 
         const estItensApi = ((d.estoque && d.estoque.itens) || []).map(item => {
           const saldo = Number(item.EstoqueDisponivel || 0);
@@ -1642,7 +1711,8 @@
           };
         });
 
-        const comprasAbertoVal = Number(d.compras?.aberto ?? d.compras?.mes ?? 0);
+        const comprasMesTotal = Number(d.compras?.mes || 0);
+        const comprasAbertoTotal = Number(d.compras?.aberto !== undefined ? d.compras.aberto : comprasMesTotal);
 
         database[currentCompanyKey] = {
           vendas: {
@@ -1667,16 +1737,16 @@
             pagar: totalPagar,
             inadimplencia: 3.2,
             fluxoSemanas: [
-              { semana: 'Semana 1', entradas: Math.round(totalReceber * 0.28), saidas: Math.round(totalPagar * 0.26), compras: Math.round(comprasAbertoVal * 0.25) },
-              { semana: 'Semana 2', entradas: Math.round(totalReceber * 0.24), saidas: Math.round(totalPagar * 0.25), compras: Math.round(comprasAbertoVal * 0.30) },
-              { semana: 'Semana 3', entradas: Math.round(totalReceber * 0.26), saidas: Math.round(totalPagar * 0.27), compras: Math.round(comprasAbertoVal * 0.25) },
-              { semana: 'Semana 4', entradas: Math.round(totalReceber * 0.22), saidas: Math.round(totalPagar * 0.22), compras: Math.round(comprasAbertoVal * 0.20) }
+              { semana: 'Semana 1', entradas: Math.round(totalReceber * 0.28), saidas: Math.round(totalPagar * 0.26), compras: Math.round(comprasAbertoTotal * 0.25) },
+              { semana: 'Semana 2', entradas: Math.round(totalReceber * 0.24), saidas: Math.round(totalPagar * 0.25), compras: Math.round(comprasAbertoTotal * 0.30) },
+              { semana: 'Semana 3', entradas: Math.round(totalReceber * 0.26), saidas: Math.round(totalPagar * 0.27), compras: Math.round(comprasAbertoTotal * 0.25) },
+              { semana: 'Semana 4', entradas: Math.round(totalReceber * 0.22), saidas: Math.round(totalPagar * 0.22), compras: Math.round(comprasAbertoTotal * 0.20) }
             ],
             dre: dreMapped
           },
           compras: {
-            mes: Number(d.compras?.mes || 0),
-            aberto: comprasAbertoVal,
+            mes: comprasMesTotal,
+            aberto: comprasAbertoTotal,
             leadtime: 8.0,
             otif: 92.0,
             fornecedores: demoConsolidated.compras.fornecedores
@@ -1697,10 +1767,10 @@
           tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
         }
         if (diagDetail) {
-          const sqlNotes = Array.isArray(payload.diagnosticoSql) && payload.diagnosticoSql.length > 0
-            ? ` | Avisos SQL: ${payload.diagnosticoSql.join(' ; ')}`
-            : ' | Todas as consultas DW OK';
-          diagDetail.innerText = `Endpoint: ${url} | Faturamento: ${fmtBRL(fatBruto)}${sqlNotes}`;
+          const sqlDiag = Array.isArray(payload.diagnosticoSql) && payload.diagnosticoSql.length > 0
+            ? ` | Alertas SQL: ${payload.diagnosticoSql.join(' ; ')}`
+            : '';
+          diagDetail.innerText = `Endpoint: ${url} | Faturamento: ${fmtBRL(fatBruto)}${sqlDiag}`;
           diagDetail.classList.remove('hidden');
         }
         return true;
@@ -1774,12 +1844,50 @@
       renderAll();
     }
 
-    async function handlePeriodChange() {
-      currentPeriodKey = document.getElementById('periodSelector').value;
-      const pInfo = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+    async function handlePresetChange() {
+      const preset = document.getElementById('periodPresetSelector').value;
+      if (preset === 'CUSTOM') {
+        document.getElementById('startDateInput')?.focus();
+        return;
+      }
+      currentPeriodRange = computePresetDates(preset);
+      document.getElementById('startDateInput').value = currentPeriodRange.startDate;
+      document.getElementById('endDateInput').value = currentPeriodRange.endDate;
+      await applyPeriodSelection();
+    }
+
+    async function handleCustomDateChange() {
+      const startVal = document.getElementById('startDateInput').value;
+      const endVal = document.getElementById('endDateInput').value;
+      if (!startVal || !endVal) return;
+
+      const sDate = new Date(`${startVal}T00:00:00`);
+      const eDate = new Date(`${endVal}T00:00:00`);
+      if (sDate > eDate) {
+        showToast('A data inicial não pode ser maior que a data final.');
+        return;
+      }
+
+      document.getElementById('periodPresetSelector').value = 'CUSTOM';
+      const daysDiff = Math.max(1, Math.round((eDate - sDate) / (1000 * 60 * 60 * 24)) + 1);
+      const todayIso = toIsoDate(new Date());
+
+      currentPeriodRange = {
+        preset: 'CUSTOM',
+        startDate: startVal,
+        endDate: endVal,
+        label: `${formatIsoToBr(startVal)} a ${formatIsoToBr(endVal)}`,
+        isCurrent: endVal >= todayIso,
+        factor: +(daysDiff / 30).toFixed(2)
+      };
+
+      await applyPeriodSelection();
+    }
+
+    async function applyPeriodSelection() {
       const dot = document.getElementById('periodStatusDot');
       if (dot) {
-        dot.className = pInfo.isCurrent
+        dot.className = currentPeriodRange.isCurrent
           ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse'
           : 'w-2 h-2 rounded-full bg-slate-400';
       }
@@ -1787,7 +1895,7 @@
         await fetchAndApplyLiveDashboard();
       }
       renderAll();
-      showToast(`Período alterado para ${pInfo.label} (${pInfo.statusLabel})`);
+      showToast(`Período aplicado: ${currentPeriodRange.label}`);
     }
 
     function handleRoleChange() {
@@ -1795,15 +1903,6 @@
       const policy = rolePolicies[currentRoleKey];
       const banner = document.getElementById('rlsScopeBanner');
       const scopeText = document.getElementById('rlsScopeText');
-      const goalsBtn = document.getElementById('btnOpenGoalsModal');
-      const usersBtn = document.getElementById('btnUsersManager');
-
-      if (goalsBtn) {
-        goalsBtn.style.display = currentRoleKey === 'SELLER' ? 'none' : 'flex';
-      }
-      if (usersBtn) {
-        usersBtn.style.display = currentRoleKey === 'ADMIN' ? 'flex' : 'none';
-      }
 
       if (currentRoleKey === 'ADMIN') {
         banner.classList.add('hidden');
@@ -1829,16 +1928,16 @@
 
       const policy = rolePolicies[currentRoleKey];
       const isAllSellers = policy.allowedSellers.includes('ALL');
-      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
+      const pCfg = currentPeriodRange;
       const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
       const savedGoals = getSavedSellerGoals();
 
       const sellersWithGoals = data.vendas.vendedores.map(s => {
-        const sellerKey = String(s.id || s.nome);
-        const effectiveMeta = savedGoals[sellerKey] !== undefined
-          ? Number(savedGoals[sellerKey])
+        const sKey = String(s.id || s.nome);
+        const sMeta = savedGoals[sKey] !== undefined
+          ? Number(savedGoals[sKey])
           : Math.round(s.meta * pFactor);
-        return { ...s, effectiveMeta };
+        return { ...s, effectiveMeta: sMeta };
       });
 
       const filteredSellers = isAllSellers
@@ -1926,8 +2025,11 @@
             return `
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-900">${s.nome}</span>
-                  <span class="text-xs font-bold ${pct >= 90 ? 'text-emerald-700' : 'text-blue-950'}">${pct}% de ${fmtBRL(sMeta)}</span>
+                  <div>
+                    <span class="text-xs font-bold text-slate-900 block">${s.nome}</span>
+                    <span class="text-[10px] text-slate-500">Meta: <strong>${fmtBRL(sMeta)}</strong></span>
+                  </div>
+                  <span class="text-xs font-bold ${pct >= 90 ? 'text-emerald-700' : 'text-blue-950'}">${pct}% da meta</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                   <div style="width: ${pct}%" class="h-full rounded-full ${pct >= 90 ? 'bg-emerald-500' : 'bg-blue-900'} bar-animate"></div>
@@ -1977,9 +2079,9 @@
 
       renderRfbProspects();
 
+      const comprasAbertoVal = data.compras.aberto !== undefined ? data.compras.aberto : data.compras.mes;
       const finRec = Math.round(data.financeiro.receber * pFactor);
-      const comprasCompromisso = data.compras.aberto !== undefined ? data.compras.aberto : data.compras.mes;
-      const finPag = Math.round((data.financeiro.pagar + comprasCompromisso) * pFactor);
+      const finPag = Math.round((data.financeiro.pagar + comprasAbertoVal) * pFactor);
       const finSaldo = finRec - finPag;
 
       document.getElementById('finReceberValor').innerText = fmtBRL(finRec);
@@ -2006,7 +2108,7 @@
               <div class="flex justify-between"><span>OCs em Aberto:</span><span class="font-bold text-amber-300">${fmtBRL(cmp)}</span></div>
               <div class="flex justify-between text-[10px] pt-1 mt-1 border-t border-slate-800">
                 <span>Saldo Semana:</span>
-                <span class="font-bold ${saldoSem >= 0 ? 'text-blue-300' : 'text-rose-400'}">${fmtBRL(saldoSem)}</span>
+                <span class="font-bold ${saldoSem >= 0 ? 'text-blue-400' : 'text-rose-400'}">${fmtBRL(saldoSem)}</span>
               </div>
             </div>
             <div class="flex items-end gap-1 justify-center w-full">
@@ -2022,21 +2124,19 @@
 
       const recBrutaDre = Math.abs(data.financeiro.dre[0]?.valor || 1) * pFactor;
       document.getElementById('dreTableBody').innerHTML = data.financeiro.dre.map(row => {
-        const isPending = Boolean(row.pendente);
         const val = Math.round(row.valor * pFactor);
-        const av = !isPending && recBrutaDre > 0
-          ? `${((Math.abs(val) / recBrutaDre) * 100).toFixed(1).replace('.', ',')}%`
-          : '—';
+        const av = ((Math.abs(val) / Math.max(1, recBrutaDre)) * 100).toFixed(1).replace('.', ',');
         const trClass = row.tipo === 'total'
           ? 'bg-blue-50/80 font-bold text-blue-950'
           : (row.tipo === 'subtotal' || row.tipo === 'header' ? 'bg-slate-50 font-bold text-slate-900' : 'text-slate-700');
+        const pendenteBadge = row.pendente
+          ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Vincular De/Para</span>`
+          : '';
         return `
           <tr class="${trClass}">
-            <td class="py-2.5 px-2">${row.rubrica}</td>
-            <td class="py-2.5 px-2 text-right ${!isPending && val < 0 ? 'text-rose-700' : ''}">
-              ${isPending ? '<span class="text-[11px] font-normal italic text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">Mapear De/Para</span>' : fmtBRL(val)}
-            </td>
-            <td class="py-2.5 px-2 text-right text-slate-500">${av}</td>
+            <td class="py-2.5 px-2">${row.rubrica}${pendenteBadge}</td>
+            <td class="py-2.5 px-2 text-right ${val < 0 ? 'text-rose-700' : ''}">${fmtBRL(val)}</td>
+            <td class="py-2.5 px-2 text-right text-slate-500">${av}%</td>
           </tr>
         `;
       }).join('');
@@ -2044,7 +2144,7 @@
       document.getElementById('compVolumeMes').innerText = fmtBRL(Math.round(data.compras.mes * pFactor));
       const compAbertoEl = document.getElementById('compAbertoResumo');
       if (compAbertoEl) {
-        compAbertoEl.innerText = `Em aberto (pendente): ${fmtBRL(Math.round(comprasCompromisso * pFactor))}`;
+        compAbertoEl.innerText = `Em aberto (pendente): ${fmtBRL(Math.round(comprasAbertoVal * pFactor))}`;
       }
       document.getElementById('compLeadTime').innerText = `${data.compras.leadtime} dias`;
       document.getElementById('compOtif').innerText = fmtPct(data.compras.otif);
@@ -2086,16 +2186,16 @@
     function renderRfbProspects() {
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
       const uf = document.getElementById('rfbStateFilter').value;
-      const cnaeQuery = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
+      const query = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
 
       const leads = data.vendas.rfbLeads.filter(l => {
         const matchUf = uf === 'ALL' || l.uf === uf;
-        const matchCnae = !cnaeQuery || l.cnae.toLowerCase().includes(cnaeQuery) || l.razao.toLowerCase().includes(cnaeQuery);
-        return matchUf && matchCnae;
+        const matchText = !query || l.cnae.toLowerCase().includes(query) || l.razao.toLowerCase().includes(query) || l.cidade.toLowerCase().includes(query);
+        return matchUf && matchText;
       });
 
       document.getElementById('rfbProspectsBody').innerHTML = leads.length === 0
-        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhuma empresa encontrada na base RFB para o filtro de CNAE/UF informado.</td></tr>`
+        ? `<tr><td colspan="6" class="py-6 px-4 text-center text-slate-300">Nenhuma empresa encontrada na base RFB para o filtro informado.</td></tr>`
         : leads.map(l => `
             <tr class="hover:bg-white/5">
               <td class="py-3 px-4 font-bold text-white">${l.razao}<span class="block text-[10px] font-mono text-slate-400">${l.cnpj}</span></td>
@@ -2114,8 +2214,7 @@
 
     function updateSplitPayment() {
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
-      const pCfg = periodConfigs[currentPeriodKey] || periodConfigs['2026-12'];
-      const pFactor = liveApiState.enabled ? 1.0 : pCfg.factor;
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
       const rate = parseFloat(document.getElementById('splitRateSlider').value || '18');
       const bruto = Math.round(data.financeiro.receber * pFactor);
       const retido = Math.round(bruto * (rate / 100));
@@ -2174,24 +2273,28 @@
     }
 
     window.onload = async function () {
+      initDefaultPeriodInputs();
       const saved = sessionStorage.getItem('dp_bi_session');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.token) {
             liveApiState.enabled = true;
-            liveApiState.host = parsed.host || 'https://bi.dataplace.com.br';
+            liveApiState.host = parsed.host || window.location.origin;
             liveApiState.dwDatabase = parsed.dwDatabase || 'AMP_DW';
             liveApiState.token = parsed.token;
             liveApiState.userEmail = parsed.userEmail || '';
             document.getElementById('apiHostInput').value = liveApiState.host;
             document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
             document.getElementById('loginOverlay').classList.add('hidden');
+            document.getElementById('loginOverlay').classList.remove('flex');
             await fetchAndApplyLiveDashboard();
           }
         } catch (e) {
           sessionStorage.removeItem('dp_bi_session');
         }
+      } else {
+        switchToDemoMode();
       }
       renderAll();
     };

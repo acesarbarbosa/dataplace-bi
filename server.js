@@ -4,7 +4,7 @@
  * ============================================================================
  * 1. Autenticação JWT via /api/auth/login (bi_users.json, BI_USERS_JSON ou MASTER_CLIENT_KEY)
  * 2. Roteamento automático por e-mail -> Banco DW + CRUD de Usuários (/api/usuarios)
- * 3. Consultas isoladas (runSafeQuery) com diagnóstico SQL detalhado
+ * 3. Consultas isoladas (runSafeQuery) com filtro por intervalo (startDate / endDate)
  * 4. Persistência blindada em ./storage (com fallback /tmp) para Usuários, Metas e DRE
  * 5. Entrega o frontend estático (public/index.html) na raiz "/"
  * ============================================================================
@@ -366,9 +366,25 @@ app.get('/api/empresas', authenticateToken, async (req, res) => {
 // ============================================================================
 app.get('/api/dashboard', authenticateToken, async (req, res) => {
   try {
-    const { enterpriseId = 'CONSOLIDATED', ano, mes } = req.query;
-    const targetAno = parseInt(ano || new Date().getFullYear(), 10);
-    const targetMes = parseInt(mes || (new Date().getMonth() + 1), 10);
+    const { enterpriseId = 'CONSOLIDATED', ano, mes, startDate, endDate } = req.query;
+    const now = new Date();
+    const targetAno = parseInt(ano || now.getFullYear(), 10);
+    const targetMes = parseInt(mes || (now.getMonth() + 1), 10);
+
+    // Resolve intervalo exato (startDate / endDate) ou fallback para o mês cheio
+    const pad2 = n => String(n).padStart(2, '0');
+    const lastDayOfMonth = new Date(targetAno, targetMes, 0).getDate();
+    const effectiveStart = /^\d{4}-\d{2}-\d{2}$/.test(String(startDate || ''))
+      ? String(startDate)
+      : `${targetAno}-${pad2(targetMes)}-01`;
+    const effectiveEnd = /^\d{4}-\d{2}-\d{2}$/.test(String(endDate || ''))
+      ? String(endDate)
+      : `${targetAno}-${pad2(targetMes)}-${pad2(lastDayOfMonth)}`;
+
+    const endDt = new Date(`${effectiveEnd}T00:00:00`);
+    const refAno = endDt.getFullYear();
+    const refMes = endDt.getMonth() + 1;
+
     const allowed = req.user.allowedEnterprises || [];
 
     if (!allowed.includes('ALL')) {
@@ -386,8 +402,10 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
     const runSafeQuery = async (label, querySql) => {
       try {
         const reqSql = pool.request();
-        reqSql.input('Ano', sql.Int, targetAno);
-        reqSql.input('Mes', sql.Int, targetMes);
+        reqSql.input('Ano', sql.Int, refAno);
+        reqSql.input('Mes', sql.Int, refMes);
+        reqSql.input('StartDate', sql.VarChar(10), effectiveStart);
+        reqSql.input('EndDate', sql.VarChar(10), effectiveEnd);
 
         let filterSql = '1=1';
         if (enterpriseId !== 'CONSOLIDATED') {
@@ -411,7 +429,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
       }
     };
 
-    const [resPedidos, resFaturamento, resVendedores, resInativos, resFinanceiro, resDre, resEstoque, resCompras] = await Promise.all([
+    const [resPedidos, resFaturamentoPeriodo, resFaturamentoHist, resVendedores, resInativos, resFinanceiro, resDre, resEstoque, resCompras] = await Promise.all([
       runSafeQuery('Pedidos', `
         SELECT 
           COUNT(DISTINCT o.Id) AS QtdPedidosEmitidos,
@@ -422,10 +440,24 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
         INNER JOIN FactOrderItem oi ON o.EnterpriseId = oi.EnterpriseId AND o.Id = oi.OrderId
         LEFT JOIN DimOperationType op ON oi.OperationTypeId = op.Id
         WHERE o.{{ENT_FILTER}}
-          AND YEAR(o.CreationDate) = @Ano AND MONTH(o.CreationDate) = @Mes
+          AND CAST(o.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
           AND ISNULL(op.IsReturn, 0) = 0
       `),
-      runSafeQuery('Faturamento', `
+      runSafeQuery('FaturamentoPeriodo', `
+        SELECT 
+          COUNT(DISTINCT inv.Id) AS QtdPedidosFaturados,
+          SUM(ii.GrossValue - ISNULL(ii.InvoiceDiscount, 0)) AS ValorFaturadoBruto,
+          SUM(ii.SalesValue) AS ValorFaturadoLiquido,
+          SUM(ISNULL(ii.Cost, 0) * ISNULL(ii.Quantity, 0)) AS CmvTotal,
+          SUM(ISNULL(ii.ContributionMargin, (ii.SalesValue - (ii.Cost * ii.Quantity)))) AS MargemNominal
+        FROM FactInvoiceOrder inv
+        INNER JOIN FactInvoiceOrderItem ii ON inv.EnterpriseId = ii.EnterpriseId AND inv.Id = ii.OrderId
+        LEFT JOIN DimOperationType op ON ii.OperationTypeId = op.Id
+        WHERE inv.{{ENT_FILTER}}
+          AND CAST(inv.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
+          AND ISNULL(op.IsReturn, 0) = 0
+      `),
+      runSafeQuery('FaturamentoHistorico', `
         SELECT 
           YEAR(inv.CreationDate) AS Ano, MONTH(inv.CreationDate) AS Mes,
           COUNT(DISTINCT inv.Id) AS QtdPedidosFaturados,
@@ -438,6 +470,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
         LEFT JOIN DimOperationType op ON ii.OperationTypeId = op.Id
         WHERE inv.{{ENT_FILTER}}
           AND (YEAR(inv.CreationDate) * 100 + MONTH(inv.CreationDate)) >= ((@Ano * 100 + @Mes) - 3)
+          AND (YEAR(inv.CreationDate) * 100 + MONTH(inv.CreationDate)) <= (@Ano * 100 + @Mes)
           AND ISNULL(op.IsReturn, 0) = 0
         GROUP BY YEAR(inv.CreationDate), MONTH(inv.CreationDate)
         ORDER BY Ano ASC, Mes ASC
@@ -452,7 +485,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
         INNER JOIN FactInvoiceOrderItem ii ON inv.EnterpriseId = ii.EnterpriseId AND inv.Id = ii.OrderId
         INNER JOIN DimSeller s ON inv.SellerId = s.Id
         WHERE inv.{{ENT_FILTER}}
-          AND YEAR(inv.CreationDate) = @Ano AND MONTH(inv.CreationDate) = @Mes
+          AND CAST(inv.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
           AND s.IsActive = 1
         GROUP BY s.Id, s.Name
         ORDER BY FaturamentoRealizado DESC
@@ -472,7 +505,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
         SELECT FinancialType, SUM(TotalAmount) AS ValorAberto
         FROM FactFinancial
         WHERE {{ENT_FILTER}}
-          AND YEAR(DueDate) = @Ano AND MONTH(DueDate) = @Mes
+          AND CAST(DueDate AS DATE) BETWEEN @StartDate AND @EndDate
           AND DocumentStatus IN ('Open', 'Aberto', 'Parcial')
           AND PaymentDate IS NULL
           AND ISNULL(IsProvisional, 0) = 0
@@ -485,7 +518,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
         FROM FactFinancialClassification fc
         INNER JOIN FactFinancial f ON fc.EnterpriseId = f.EnterpriseId AND fc.FinancialId = f.FinancialId
         WHERE fc.{{ENT_FILTER}}
-          AND YEAR(f.DueDate) = @Ano AND MONTH(f.DueDate) = @Mes
+          AND CAST(f.DueDate AS DATE) BETWEEN @StartDate AND @EndDate
           AND f.IsProvisional = 0
         GROUP BY fc.ClassificationType, fc.ClassificationId, fc.ClassificationName
         ORDER BY fc.ClassificationId
@@ -527,13 +560,13 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
           COUNT(DISTINCT CASE WHEN Status NOT IN ('Atendido', 'Recebido', 'Faturado', 'Fechado', 'Cancelado') THEN PurchaseOrderId END) AS QtdOrdensAberto
         FROM FactPurchaseOrder
         WHERE {{ENT_FILTER}}
-          AND YEAR(OrderDate) = @Ano AND MONTH(OrderDate) = @Mes
+          AND CAST(OrderDate AS DATE) BETWEEN @StartDate AND @EndDate
           AND Status <> 'Cancelado'
       `)
     ]);
 
     const pedAtual = resPedidos[0] || {};
-    const fatAtual = resFaturamento.find(r => r.Ano === targetAno && r.Mes === targetMes) || {};
+    const fatAtual = resFaturamentoPeriodo[0] || {};
     const compAtual = resCompras[0] || {};
     const recBrutaAtual = Number(fatAtual.ValorFaturadoBruto || 0);
     const recLiquidaAtual = Number(fatAtual.ValorFaturadoLiquido || 0);
@@ -545,7 +578,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
       diagnosticoSql,
       dados: {
         enterpriseId,
-        periodo: { ano: targetAno, mes: targetMes },
+        periodo: { ano: refAno, mes: refMes, startDate: effectiveStart, endDate: effectiveEnd },
         vendas: {
           pedidosEmitidosValor: pedAtual.ValorPedidosEmitidos || 0,
           pedidosEmitidosQtd: pedAtual.QtdPedidosEmitidos || 0,
@@ -557,7 +590,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
           cmv: cmvAtual,
           pedidos: fatAtual.QtdPedidosFaturados || 0,
           margemNominal: fatAtual.MargemNominal || 0,
-          historicoTrimestre: resFaturamento,
+          historicoTrimestre: resFaturamentoHist,
           vendedores: resVendedores,
           inativos: resInativos
         },
