@@ -180,21 +180,22 @@
         </nav>
 
         <!-- Seletor de Período Flexível (Atalhos + Calendário Data Inicial e Final) -->
-        <div class="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 bg-white border border-blue-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
           <span id="periodStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <i class="ph-bold ph-calendar-blank text-blue-900 text-xs"></i>
           <select id="periodPresetSelector" onchange="handlePresetChange()" class="bg-transparent text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none cursor-pointer pr-1">
-            <option value="CURRENT_MONTH">Mês Atual (Dez/2026)</option>
+            <option value="CURRENT_MONTH">Mês Atual</option>
             <option value="LAST_7_DAYS">Últimos 7 dias</option>
             <option value="LAST_15_DAYS">Últimos 15 dias</option>
             <option value="LAST_30_DAYS">Últimos 30 dias</option>
-            <option value="LAST_MONTH">Mês Anterior (Nov/2026)</option>
-            <option value="CUSTOM">Período Personalizado</option>
+            <option value="LAST_MONTH">Mês Anterior</option>
+            <option value="CUSTOM">Intervalo Customizado</option>
           </select>
           <span class="text-slate-300">|</span>
-          <input id="startDateInput" type="date" onchange="handleCustomDateChange()" title="Data Inicial" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-900 cursor-pointer" />
-          <span class="text-[11px] font-bold text-slate-400">até</span>
-          <input id="endDateInput" type="date" onchange="handleCustomDateChange()" title="Data Final" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-900 cursor-pointer" />
+          <label for="startDateInput" class="text-[10px] font-bold uppercase text-slate-500">De:</label>
+          <input id="startDateInput" type="date" onchange="handleCustomDateChange()" title="Data Inicial" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-blue-900 cursor-pointer" />
+          <label for="endDateInput" class="text-[10px] font-bold uppercase text-slate-500">Até:</label>
+          <input id="endDateInput" type="date" onchange="handleCustomDateChange()" title="Data Final" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-blue-900 cursor-pointer" />
         </div>
       </div>
     </div>
@@ -1994,7 +1995,7 @@
           const mC = Number(c.MargemNominal || 0);
           return {
             cliente: c.ClienteNome || `Cliente ${c.CustomerId}`,
-            seller: 'Carteira DW',
+            seller: c.VendedorNome || 'Carteira DW',
             faturamento: fatC,
             share: fatBruto > 0 ? +((fatC / fatBruto) * 100).toFixed(1) : 0,
             margem: fatC > 0 ? +((mC / fatC) * 100).toFixed(1) : 0,
