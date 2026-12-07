@@ -94,7 +94,6 @@
   <!-- ======================================================================== -->
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-      <!-- Logo & Identidade Dataplace -->
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-blue-950 flex items-center justify-center text-white font-bold text-lg shadow-sm">
           D
@@ -110,7 +109,6 @@
         </div>
       </div>
 
-      <!-- Controles Globais: Multi-Empresa + Perfil RLS + Conector API + Usuários + AI -->
       <div class="flex items-center gap-2 sm:gap-2.5">
         <div class="hidden lg:flex items-center bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5 shadow-inner">
           <i class="ph-bold ph-shield-check text-amber-700 mr-1.5 text-sm"></i>
@@ -151,7 +149,7 @@
       </div>
     </div>
 
-    <!-- Barra de Navegação entre os 4 Módulos + Seletor de Período -->
+    <!-- Barra de Navegação entre os 6 Módulos + Seletor de Período -->
     <div class="bg-slate-50/80 border-t border-slate-200/80">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto no-scrollbar py-2 gap-4">
         <nav class="flex items-center gap-1.5" id="mainTabs">
@@ -169,7 +167,15 @@
           </button>
           <button onclick="switchTab('estoque')" data-tab="estoque" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
             <i class="ph-bold ph-package"></i>
-            <span>Estoque & Reposição MRP</span>
+            <span>Estoque & Reposição</span>
+          </button>
+          <button onclick="switchTab('producao')" data-tab="producao" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+            <i class="ph-bold ph-factory text-blue-800"></i>
+            <span>Planejamento da Produção</span>
+          </button>
+          <button onclick="switchTab('reforma')" data-tab="reforma" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+            <i class="ph-bold ph-scales text-amber-600"></i>
+            <span>Reforma Tributária (IBS/CBS)</span>
           </button>
         </nav>
 
@@ -199,226 +205,163 @@
   <!-- ======================================================================== -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
+    <!-- Banner de Escopo RLS (visível para Gerente/Vendedor) -->
+    <div id="rlsScopeBanner" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-950">
+      <div class="flex items-center gap-2">
+        <i class="ph-bold ph-shield-warning text-amber-700 text-base"></i>
+        <span id="rlsScopeText" class="font-bold">Escopo Ativo</span>
+      </div>
+      <span class="text-[11px] text-amber-800">Row-Level Security (RLS) aplicado automaticamente</span>
+    </div>
+
     <!-- ====================================================================== -->
     <!-- ABA 1: VENDAS & RADAR RFB                                              -->
     <!-- ====================================================================== -->
     <section id="tab-vendas" class="tab-section space-y-6">
-      <div id="rlsScopeBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2 text-amber-950 font-semibold">
-          <i class="ph-fill ph-lock-key text-amber-700 text-base"></i>
-          <span id="rlsScopeText">Filtro RLS Ativo</span>
-        </div>
-        <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white text-amber-900 border border-amber-200">
-          Segurança em Nível de Linha (JWT Backend)
-        </span>
-      </div>
-
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
-          <div class="flex items-center justify-between mb-2">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pedidos Emitidos</span>
-            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
               <i class="ph-bold ph-file-text text-base"></i>
             </div>
           </div>
-          <div id="kpiPedidosEmitidosValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
-          <div class="mt-2 flex items-center justify-between text-xs">
-            <span id="kpiPedidosEmitidosQtd" class="font-semibold text-slate-600">0 pedidos no mês</span>
-            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[11px]">Captação</span>
-          </div>
+          <div id="kpiPedidosEmitidosValor" class="text-2xl font-bold text-slate-900">R$ 0</div>
+          <p id="kpiPedidosEmitidosQtd" class="text-xs text-slate-500 mt-1.5">0 pedidos no período</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
-          <div class="flex items-center justify-between mb-2">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Faturamento Realizado</span>
-            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center">
               <i class="ph-bold ph-currency-circle-dollar text-base"></i>
             </div>
           </div>
-          <div id="kpiFaturamentoValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
-          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span id="kpiFaturamentoQtd" class="text-slate-500 font-medium">0 faturados</span>
-            <span id="kpiTendenciaFechamento" class="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[11px]">
-              Tendência: R$ 0
-            </span>
+          <div id="kpiFaturamentoValor" class="text-2xl font-bold text-blue-950">R$ 0</div>
+          <div class="flex items-center justify-between text-xs mt-1.5">
+            <span id="kpiFaturamentoQtd" class="text-slate-500">0 faturados</span>
+            <span id="kpiTendenciaFechamento" class="font-bold text-emerald-700">Tendência: R$ 0</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
-          <div class="flex items-center justify-between mb-2">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Carteira em Aberto</span>
             <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
               <i class="ph-bold ph-clock-countdown text-base"></i>
             </div>
           </div>
-          <div id="kpiCarteiraAbertoValor" class="text-2xl font-bold text-slate-900 tracking-tight">R$ 0</div>
-          <div class="mt-2 flex items-center justify-between text-xs">
-            <span id="kpiCarteiraAbertoQtd" class="font-semibold text-slate-600">0 pedidos pendentes</span>
-            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[11px]">Backlog</span>
-          </div>
+          <div id="kpiCarteiraAbertoValor" class="text-2xl font-bold text-amber-700">R$ 0</div>
+          <p id="kpiCarteiraAbertoQtd" class="text-xs text-slate-500 mt-1.5">0 pedidos pendentes</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm card-hover">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Margem Contribuição</span>
-            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-800 flex items-center justify-center">
-              <i class="ph-bold ph-chart-pie-slice text-base"></i>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Margem de Contribuição</span>
+            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <i class="ph-bold ph-chart-line-up text-base"></i>
             </div>
           </div>
-          <div id="kpiMargemPct" class="text-2xl font-bold text-slate-900 tracking-tight">0,0%</div>
-          <div class="mt-2 flex items-center justify-between text-xs">
-            <span id="kpiMargemValor" class="font-semibold text-emerald-700">R$ 0 líquidos</span>
-            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-[11px]">Rentabilidade</span>
-          </div>
+          <div id="kpiMargemPct" class="text-2xl font-bold text-emerald-700">0,0%</div>
+          <p id="kpiMargemValor" class="text-xs text-slate-500 mt-1.5">R$ 0 líquidos</p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Evolução & Tendência de Faturamento (4 Meses + Projeção)</h2>
-              <p class="text-xs text-slate-500">Comparativo Pedidos Emitidos vs. Faturados + Run-rate de fechamento (passe o mouse nas barras)</p>
+              <h2 class="text-base font-bold text-slate-900">Evolução Comercial & Tendência de Fechamento</h2>
+              <p class="text-xs text-slate-500">Comparativo mensal: Pedidos Emitidos vs. Faturamento Bruto</p>
             </div>
-            <div class="flex items-center gap-3 text-xs font-semibold">
-              <span class="flex items-center gap-1.5 text-slate-600">
-                <span class="w-3 h-3 rounded bg-slate-300 inline-block"></span> Emitidos
-              </span>
-              <span class="flex items-center gap-1.5 text-blue-950">
-                <span class="w-3 h-3 rounded bg-blue-900 inline-block"></span> Faturado
-              </span>
-              <span class="flex items-center gap-1.5 text-emerald-700">
-                <span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Tendência
-              </span>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300"></span>Emitidos</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-950"></span>Faturado</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Tendência</span>
             </div>
           </div>
-
-          <div id="salesTrendChart" class="h-64 flex items-end justify-around gap-3 pt-10 pb-2 px-2 border-b border-slate-200"></div>
-          <div id="salesTrendLabels" class="flex items-center justify-around gap-3 pt-2.5 text-xs font-bold text-slate-600"></div>
+          <div id="salesTrendChart" class="h-56 flex items-end justify-between gap-3 pt-6 px-2 border-b border-slate-200"></div>
+          <div id="salesTrendLabels" class="flex justify-between gap-3 pt-2 px-2 text-[11px] font-semibold text-slate-500"></div>
         </div>
 
-        <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between gap-2 mb-4">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Performance da Equipe Comercial</h2>
-              <p class="text-xs text-slate-500">Soma das metas dos vendedores = Meta Geral</p>
+              <h2 class="text-base font-bold text-slate-900">Performance & Metas por Vendedor</h2>
+              <p class="text-xs text-slate-500">Atingimento individual e margem comercial</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button id="btnOpenGoalsModal" onclick="openGoalsModal()" class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-300 transition">
-                <i class="ph-bold ph-target text-blue-950"></i>
+            <div class="flex items-center gap-2">
+              <span id="teamAchievementBadge" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-950 text-xs font-bold border border-blue-200">0,0%</span>
+              <button onclick="openGoalsModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-1">
+                <i class="ph-bold ph-target text-blue-900"></i>
                 <span>Metas</span>
               </button>
-              <span id="teamAchievementBadge" class="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-900 text-xs font-bold border border-blue-200">
-                0% da Meta
-              </span>
             </div>
           </div>
-          <div id="sellersListContainer" class="space-y-4 overflow-y-auto max-h-72 pr-1"></div>
+          <div id="sellersListContainer" class="space-y-3 max-h-64 overflow-y-auto pr-1"></div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Top Clientes (Curva A de Faturamento)</h2>
-              <p class="text-xs text-slate-500">Participação na receita e margem média no período</p>
-            </div>
-            <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Pareto 80/20</span>
-          </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Curva ABC — Maiores Clientes no Período</h3>
+          <p class="text-xs text-slate-500 mb-4">Participação no faturamento e rentabilidade líquida</p>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2.5">Cliente</th>
-                  <th class="py-2.5 text-right">Faturamento</th>
-                  <th class="py-2.5 text-right">Share</th>
-                  <th class="py-2.5 text-right">Margem</th>
+                  <th class="py-2">Cliente / Vendedor</th>
+                  <th class="py-2 text-right">Faturamento</th>
+                  <th class="py-2 text-right">Share</th>
+                  <th class="py-2 text-right">Margem</th>
                 </tr>
               </thead>
-              <tbody id="topClientsBody" class="divide-y divide-slate-100 text-xs"></tbody>
+              <tbody id="topClientsBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>Clientes Inativos (&gt; 90 Dias)</span>
-                <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200">Alerta Churn</span>
-              </h2>
-              <p class="text-xs text-slate-500">Oportunidades de reativação imediata para o time comercial</p>
-            </div>
-          </div>
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Radar de Churn — Clientes Inativos (+90 dias)</h3>
+          <p class="text-xs text-slate-500 mb-4">Contas ativas da base sem faturamento recente para ação comercial</p>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2.5">Cliente / Cidade</th>
-                  <th class="py-2.5 text-right">Última Compra</th>
-                  <th class="py-2.5 text-right">Ação</th>
+                  <th class="py-2">Cliente / Cidade</th>
+                  <th class="py-2 text-right">Última Compra</th>
+                  <th class="py-2 text-right">Ação</th>
                 </tr>
               </thead>
-              <tbody id="inactiveClientsBody" class="divide-y divide-slate-100 text-xs"></tbody>
+              <tbody id="inactiveClientsBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- RADAR DE PROSPECÇÃO B2B — DADOS ABERTOS RECEITA FEDERAL (RFB) -->
-      <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-blue-900/60">
-        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-              <i class="ph-bold ph-radar text-xl"></i>
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">Radar de Prospecção B2B — Base Pública Receita Federal (RFB)</h3>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-bold">Lookalike CNAE</span>
             </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-base sm:text-lg font-bold tracking-tight">Radar de Prospecção B2B (Base Oficial Receita Federal)</h2>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold uppercase">
-                  Lookalike CNAE
-                </span>
-              </div>
-              <p class="text-xs text-slate-300 mt-0.5">
-                Empresas ativas identificadas na base pública CNPJ com mesmo CNAE e porte dos seus melhores clientes — ainda não atendidas pelo seu ERP.
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="relative">
-              <i class="ph-bold ph-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input
-                id="rfbCnaeFilter"
-                type="text"
-                oninput="renderRfbProspects()"
-                placeholder="Filtrar CNAE (ex: 2511) ou Razão..."
-                class="bg-slate-800/90 border border-slate-700 text-xs text-white placeholder-slate-400 rounded-xl pl-8 pr-3 py-2 w-56 focus:outline-none focus:border-amber-400"
-              />
-            </div>
-            <select id="rfbStateFilter" onchange="renderRfbProspects()" class="bg-slate-800/90 border border-slate-700 text-xs font-semibold text-white rounded-xl px-3 py-2 focus:outline-none">
-              <option value="ALL">Todos os Estados (UF)</option>
-              <option value="SP">São Paulo (SP)</option>
-              <option value="PR">Paraná (PR)</option>
-              <option value="MG">Minas Gerais (MG)</option>
-            </select>
+            <p class="text-xs text-slate-500">Empresas abertas com CNAE aderente aos seus melhores clientes e alto capital social</p>
           </div>
         </div>
-
-        <div class="overflow-x-auto bg-white/5 rounded-xl border border-white/10">
-          <table class="w-full text-left border-collapse">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="border-b border-white/10 text-[11px] font-bold uppercase text-slate-300">
-                <th class="py-3 px-4">CNPJ / Razão Social</th>
-                <th class="py-3 px-4">CNAE Principal</th>
-                <th class="py-3 px-4">Município / UF</th>
-                <th class="py-3 px-4 text-right">Capital Social</th>
-                <th class="py-3 px-4 text-center">Match ICP</th>
-                <th class="py-3 px-4 text-right">CRM</th>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2">Razão Social / CNPJ</th>
+                <th class="py-2">CNAE Principal</th>
+                <th class="py-2">Município/UF</th>
+                <th class="py-2 text-right">Capital Social</th>
+                <th class="py-2 text-center">Score ICP</th>
+                <th class="py-2 text-right">CRM</th>
               </tr>
             </thead>
-            <tbody id="rfbProspectsBody" class="divide-y divide-white/10 text-xs"></tbody>
+            <tbody id="rfbLeadsBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
@@ -429,114 +372,97 @@
     <!-- ====================================================================== -->
     <section id="tab-financeiro" class="tab-section hidden space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Contas a Receber (Venc. Mês)</span>
-          <div id="finReceberValor" class="text-2xl font-bold text-blue-700 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1.5">Títulos em aberto vencendo no período</p>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Contas a Receber (Aberto)</span>
+          <div id="finReceberValor" class="text-2xl font-bold text-blue-950 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1">Títulos em carteira no período</p>
         </div>
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Contas a Pagar + OCs Aberto</span>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Contas a Pagar + OCs</span>
           <div id="finPagarValor" class="text-2xl font-bold text-rose-700 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1.5">Vencimentos do mês + compras pendentes</p>
+          <p class="text-xs text-slate-500 mt-1">Compromissos financeiros e suprimentos</p>
         </div>
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Saldo Líquido Projetado</span>
-          <div id="finSaldoValor" class="text-2xl font-bold text-blue-950 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1.5">Geração livre após compras</p>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Saldo Líquido Projetado</span>
+          <div id="finSaldoValor" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0</div>
+          <p class="text-xs text-slate-500 mt-1">Geração operacional líquida</p>
         </div>
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Inadimplência (&gt; 15d)</span>
-          <div id="finInadimplencia" class="text-2xl font-bold text-amber-600 mt-1">0,0%</div>
-          <p class="text-xs text-slate-500 mt-1.5">Índice sobre carteira ativa</p>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <span class="text-xs font-bold uppercase text-slate-500">Índice de Inadimplência</span>
+          <div id="finInadimplencia" class="text-2xl font-bold text-amber-700 mt-1">0,0%</div>
+          <p class="text-xs text-slate-500 mt-1">Títulos vencidos acima de 5 dias</p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Fluxo de Caixa Projetado (4 Semanas)</h2>
-              <p class="text-xs text-slate-500">Entradas vs. Saídas Financeiras + Impacto de OCs em Aberto (passe o mouse)</p>
+              <h3 class="text-base font-bold text-slate-900">Fluxo de Caixa Semanal Projetado</h3>
+              <p class="text-xs text-slate-500">Entradas vs. Saídas Financeiras e Ordens de Compra</p>
             </div>
-            <div class="flex items-center gap-3 text-xs font-semibold">
-              <span class="flex items-center gap-1 text-blue-700"><span class="w-2.5 h-2.5 rounded bg-blue-600"></span> Entradas</span>
-              <span class="flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded bg-rose-500"></span> Saídas</span>
-              <span class="flex items-center gap-1 text-amber-700"><span class="w-2.5 h-2.5 rounded bg-amber-400"></span> OCs Aberto</span>
+            <div class="flex items-center gap-2 text-[11px] font-semibold">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span>Receber</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Pagar</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>OCs</span>
             </div>
           </div>
-          <div id="cashFlowChart" class="h-60 flex items-end justify-around gap-4 pt-10 pb-2 px-2 border-b border-slate-200"></div>
-          <div class="flex items-center justify-around pt-2 text-xs font-bold text-slate-600">
-            <span>Semana 1</span>
-            <span>Semana 2</span>
-            <span>Semana 3</span>
-            <span>Semana 4</span>
+          <div id="cashFlowChart" class="h-48 flex items-end justify-between gap-4 pt-6 px-4 border-b border-slate-200"></div>
+          <div class="flex justify-between gap-4 pt-2 px-4 text-[11px] font-semibold text-slate-500">
+            <span class="flex-1 text-center">Semana 1</span>
+            <span class="flex-1 text-center">Semana 2</span>
+            <span class="flex-1 text-center">Semana 3</span>
+            <span class="flex-1 text-center">Semana 4</span>
           </div>
         </div>
 
-        <div class="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[11px] font-bold border border-amber-400/30">
-                Reforma Tributária • Split Payment
-              </span>
-              <i class="ph-bold ph-scales text-amber-300 text-lg"></i>
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Simulador de Impacto Split Payment</h3>
+              <p class="text-xs text-slate-500">Retenção automática de IBS/CBS na liquidação financeira</p>
             </div>
-            <h2 class="text-base font-bold mt-2">Simulador de Retenção Automática no Caixa</h2>
-            <p class="text-xs text-slate-300 mt-1">
-              Estime quanto do seu Contas a Receber será retido na liquidação financeira pelo Split Payment (IBS/CBS).
-            </p>
-
-            <div class="mt-5 space-y-3">
-              <div class="flex justify-between text-xs font-bold">
-                <span>Alíquota Efetiva Retida na Fonte:</span>
-                <span id="splitRateLabel" class="text-amber-300 text-sm">18,0%</span>
-              </div>
-              <input id="splitRateSlider" type="range" min="0" max="28" step="0.5" value="18" oninput="updateSplitPayment()" class="w-full accent-amber-400 cursor-pointer" />
-            </div>
+            <span id="splitRateLabel" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs">18,0%</span>
           </div>
-
-          <div class="mt-6 pt-4 border-t border-white/10 space-y-2.5 text-xs">
-            <div class="flex justify-between">
-              <span class="text-slate-300">Recebimentos Brutos Previstos:</span>
-              <span id="splitBrutoVal" class="font-bold">R$ 0</span>
+          <input id="splitRateSlider" type="range" min="0" max="30" step="0.5" value="18" oninput="updateSplitPayment()" class="w-full accent-blue-950 cursor-pointer" />
+          <div class="grid grid-cols-3 gap-3 text-xs pt-2">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 block">Recebíveis Brutos</span>
+              <strong id="splitBrutoVal" class="text-sm text-slate-900">R$ 0</strong>
             </div>
-            <div class="flex justify-between text-rose-300">
-              <span>(-) Retenção Split Payment (IBS/CBS):</span>
-              <span id="splitRetidoVal" class="font-bold">- R$ 0</span>
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+              <span class="text-rose-700 block">Retido na Fonte</span>
+              <strong id="splitRetidoVal" class="text-sm text-rose-700">- R$ 0</strong>
             </div>
-            <div class="flex justify-between text-sm font-bold text-blue-300 pt-2 border-t border-white/10">
-              <span>Caixa Líquido Disponível Real:</span>
-              <span id="splitLiquidoVal">R$ 0</span>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <span class="text-emerald-700 block">Caixa Livre Real</span>
+              <strong id="splitLiquidoVal" class="text-sm text-emerald-700">R$ 0</strong>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- DRE Gerencial Híbrida (Faturamento + Plano Financeiro De/Para) -->
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <h2 class="text-base font-bold text-slate-900">DRE Gerencial Híbrida — Faturamento + Plano Financeiro</h2>
-            <p class="text-xs text-slate-500">1ª parte apurada pelo Faturamento (Receita, Impostos e CMV) + Despesas mapeadas da Classificação Financeira</p>
+            <h3 class="text-base font-bold text-slate-900">DRE Gerencial Híbrida (Faturamento + Plano Financeiro)</h3>
+            <p class="text-xs text-slate-500">Apuração de resultado operacional e análise vertical (% sobre receita)</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openDreMappingModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">
-              <i class="ph-bold ph-git-merge text-amber-300"></i>
-              <span>Configurar De/Para DRE</span>
-            </button>
-            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200">Regime Competência</span>
-          </div>
+          <button onclick="openDreMappingModal()" class="px-3 py-1.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="ph-bold ph-git-merge"></i>
+            <span>Configurar De/Para DRE</span>
+          </button>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+          <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2.5">Rubrica / Plano de Contas</th>
-                <th class="py-2.5 text-right">Valor (R$)</th>
-                <th class="py-2.5 text-right">AV (%)</th>
+                <th class="py-2.5 px-2">Rubrica Gerencial</th>
+                <th class="py-2.5 px-2 text-right">Valor Apurado</th>
+                <th class="py-2.5 px-2 text-right">AV (%)</th>
               </tr>
             </thead>
-            <tbody id="dreTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tbody id="dreTableBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
@@ -548,76 +474,72 @@
     <section id="tab-compras" class="tab-section hidden space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <span class="text-xs font-bold uppercase text-slate-500">Volume Comprado (Emissão Mês)</span>
+          <span class="text-xs font-bold uppercase text-slate-500">Volume de Compras no Período</span>
           <div id="compVolumeMes" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
           <p id="compAbertoResumo" class="text-xs text-amber-700 font-semibold mt-1">Em aberto (pendente): R$ 0</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Lead Time Médio Entrega</span>
           <div id="compLeadTime" class="text-2xl font-bold text-blue-950 mt-1">0 dias</div>
-          <p class="text-xs text-slate-500 mt-1">Do pedido ao recebimento NRM</p>
+          <p class="text-xs text-slate-500 mt-1">Da emissão da OC ao recebimento fiscal</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <span class="text-xs font-bold uppercase text-slate-500">OTIF Fornecedores</span>
+          <span class="text-xs font-bold uppercase text-slate-500">Nível de Serviço OTIF</span>
           <div id="compOtif" class="text-2xl font-bold text-emerald-700 mt-1">0,0%</div>
-          <p class="text-xs text-slate-500 mt-1">Entregas no prazo e quantidade</p>
+          <p class="text-xs text-slate-500 mt-1">Entregas no prazo e quantidade exata</p>
         </div>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <h2 class="text-base font-bold text-slate-900 mb-1">Ranking de Fornecedores Homologados</h2>
-        <p class="text-xs text-slate-500 mb-4">Desempenho por volume de compras, prazo de entrega e pontualidade</p>
+        <h3 class="text-base font-bold text-slate-900 mb-1">Ranking de Fornecedores Estratégicos</h3>
+        <p class="text-xs text-slate-500 mb-4">Volume adquirido, prazo médio de entrega e índice OTIF</p>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+          <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
                 <th class="py-2.5">Fornecedor</th>
-                <th class="py-2.5 text-right">Volume Mês</th>
+                <th class="py-2.5 text-right">Volume Comprado</th>
                 <th class="py-2.5 text-right">Lead Time</th>
                 <th class="py-2.5 text-right">OTIF</th>
               </tr>
             </thead>
-            <tbody id="suppliersTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tbody id="suppliersTableBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
     </section>
 
     <!-- ====================================================================== -->
-    <!-- ABA 4: ESTOQUE & REPOSIÇÃO MRP                                         -->
+    <!-- ABA 4: ESTOQUE & REPOSIÇÃO                                             -->
     <!-- ====================================================================== -->
     <section id="tab-estoque" class="tab-section hidden space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Valor Total em Estoque</span>
           <div id="estValorTotal" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1">Custo médio contábil</p>
+          <p class="text-xs text-slate-500 mt-1">Custo médio contábil ponderado</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Cobertura Média Global</span>
           <div id="estCoberturaDias" class="text-2xl font-bold text-blue-950 mt-1">0 dias</div>
-          <p class="text-xs text-slate-500 mt-1">Baseado no consumo diário</p>
+          <p class="text-xs text-slate-500 mt-1">Baseado no consumo médio diário</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Itens em Ponto de Pedido</span>
-          <div id="estItensRuptura" class="text-2xl font-bold text-rose-700 mt-1">0 itens</div>
-          <p class="text-xs text-rose-600 font-semibold mt-1">Sugestão automática de compra</p>
+          <div id="estItensRuptura" class="text-2xl font-bold text-rose-600 mt-1">0 itens</div>
+          <p class="text-xs text-slate-500 mt-1">Sugestão automática pelo menor Lead Time</p>
         </div>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <div class="flex items-center justify-between mb-4">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Cobertura de Estoque & Sugestão MRP (Menor Lead Time Multi-Fornecedor)</h2>
-            <p class="text-xs text-slate-500">Cálculo inteligente considerando o fornecedor homologado mais rápido para cada SKU</p>
-          </div>
-        </div>
+        <h2 class="text-base font-bold text-slate-900 mb-1">Sugestão Inteligente de Compras & Reposição</h2>
+        <p class="text-xs text-slate-500 mb-4">Cálculo automático cruzando saldo disponível, giro diário e menor prazo histórico de entrega</p>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2.5">Produto (SKU)</th>
-                <th class="py-2.5 text-right">Saldo Disp.</th>
+                <th class="py-2.5">Produto</th>
+                <th class="py-2.5 text-right">Saldo Atual</th>
                 <th class="py-2.5 text-right">Consumo/Dia</th>
                 <th class="py-2.5 text-right">Cobertura</th>
                 <th class="py-2.5">Fornecedor + Rápido</th>
@@ -627,6 +549,365 @@
             </thead>
             <tbody id="stockTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- ABA 5: PLANEJAMENTO DA PRODUÇÃO (PCP / MRP & CAPACIDADE FABRIL)        -->
+    <!-- ====================================================================== -->
+    <section id="tab-producao" class="tab-section hidden space-y-6">
+      <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-blue-900/60">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-xl bg-blue-400/15 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="ph-bold ph-factory text-2xl"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold tracking-tight">Planejamento & Controle da Produção (PCP / MRP)</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-400/20 text-blue-200 border border-blue-400/30 text-[10px] font-bold uppercase">
+                  MPS • Explosão BOM • CRP
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1 max-w-2xl">
+                Sincronização entre carteira de pedidos, necessidade líquida de materiais e capacidade dos centros de trabalho.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="pcpScenarioSelector" onchange="renderProducaoTab()" class="bg-slate-900 text-amber-300 text-xs font-bold rounded-xl px-3 py-2 border border-amber-400/40 focus:outline-none cursor-pointer">
+              <option value="BOTH" selected>Cenário MRP: Pedido Confirmado + Estoque (MTO + MTS)</option>
+              <option value="MTO">Cenário MRP: Apenas Pedido Confirmado (MTO)</option>
+              <option value="MTS">Cenário MRP: Apenas Produção para Estoque (MTS)</option>
+            </select>
+            <select id="pcpHorizonSelector" onchange="renderProducaoTab()" class="bg-slate-900 text-white text-xs font-bold rounded-xl px-3 py-2 border border-slate-700 focus:outline-none cursor-pointer">
+              <option value="7">Horizonte MPS: Próximos 7 dias</option>
+              <option value="15" selected>Horizonte MPS: Próximos 15 dias</option>
+              <option value="30">Horizonte MPS: Próximos 30 dias</option>
+            </select>
+            <button onclick="showToast('Rodada MRP recalculada para o cenário selecionado!')" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i class="ph-bold ph-arrows-clockwise"></i>
+              <span>Rodar MRP Agora</span>
+            </button>
+          </div>
+        </div>
+        <div id="pcpScenarioSummaryBox" class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ordens de Produção (OPs)</span>
+            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center">
+              <i class="ph-bold ph-clipboard-text text-base"></i>
+            </div>
+          </div>
+          <div id="pcpOpsAtivasValor" class="text-2xl font-bold text-slate-900">0 OPs</div>
+          <p id="pcpOpsAtrasadasSub" class="text-xs text-amber-700 font-semibold mt-1.5">0 em atenção / atraso</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ocupação de Capacidade</span>
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-800 flex items-center justify-center">
+              <i class="ph-bold ph-gauge text-base"></i>
+            </div>
+          </div>
+          <div id="pcpCapacidadePct" class="text-2xl font-bold text-blue-950">0,0%</div>
+          <p id="pcpHorasSub" class="text-xs text-slate-500 mt-1.5">0h programadas / 0h disponíveis</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Eficiência Global (OEE)</span>
+            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <i class="ph-bold ph-trend-up text-base"></i>
+            </div>
+          </div>
+          <div id="pcpOeePct" class="text-2xl font-bold text-emerald-700">0,0%</div>
+          <p class="text-xs text-slate-500 mt-1.5">Disponibilidade × Performance × Qualidade</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Gargalos de Insumos (MRP)</span>
+            <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+              <i class="ph-bold ph-warning text-base"></i>
+            </div>
+          </div>
+          <div id="pcpGargalosQtd" class="text-2xl font-bold text-rose-600">0 itens</div>
+          <p class="text-xs text-slate-500 mt-1.5">Itens com déficit p/ OPs</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Carga por Centro de Trabalho</h3>
+              <p class="text-xs text-slate-500">Horas apontadas vs. capacidade nominal no horizonte</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">CRP</span>
+          </div>
+          <div id="pcpWorkCentersContainer" class="space-y-4"></div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Plano Mestre & Ordens de Produção (MPS / OPs)</h3>
+              <p class="text-xs text-slate-500">Explosão de estrutura (BOM): Semi-Acabado (OP Filha) vs. Matéria-Prima (Compra)</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">Fila Ativa</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">OP / Produto Acabado</th>
+                  <th class="py-2.5 text-right">Qtd</th>
+                  <th class="py-2.5">Centro / Etapa</th>
+                  <th class="py-2.5">Entrega</th>
+                  <th class="py-2.5 text-center">Status MRP</th>
+                  <th class="py-2.5 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="pcpOrdersTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- ABA 6: REFORMA TRIBUTÁRIA (SIMULADOR DÉBITO X CRÉDITO IBS/CBS + CNAE)  -->
+    <!-- ====================================================================== -->
+    <section id="tab-reforma" class="tab-section hidden space-y-6">
+      <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-blue-900/60">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="ph-bold ph-scales text-2xl"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold tracking-tight">Simulador de Impacto da Reforma Tributária (EC 132 / LC 214)</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold uppercase">
+                  Não-Cumulatividade Plena (Débito - Crédito)
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1 max-w-3xl">
+                Apuração automática sobre o <strong>Faturamento</strong> e as <strong>Compras/Insumos</strong> reais do período selecionado, considerando o enquadramento setorial do <strong>CNAE principal</strong> e o <strong>Regime Tributário</strong> atual.
+              </p>
+            </div>
+          </div>
+
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-xs">
+            <label class="block text-[10px] uppercase font-bold text-amber-300 mb-1">Cenário / Fase de Transição</label>
+            <select id="rtTransitionYear" onchange="renderReformaTributaria()" class="bg-slate-900 text-white font-bold rounded-lg px-2.5 py-1 border border-slate-700 focus:outline-none cursor-pointer">
+              <option value="2033" selected>2033 — Alíquota Cheia (100% IBS + CBS)</option>
+              <option value="2029">2029 — Transição (10% IBS + 100% CBS)</option>
+              <option value="2027">2027 — Início CBS 11,34% (Extinção PIS/COFINS)</option>
+              <option value="2026">2026 — Alíquota Teste (0,9% CBS + 0,1% IBS)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 bg-white/5 p-4 rounded-2xl border border-white/10 text-xs">
+          <div class="md:col-span-5">
+            <label class="block font-bold text-slate-300 mb-1.5">CNAE Principal / Enquadramento Setorial (LC 214)</label>
+            <select id="rtCnaeProfile" onchange="handleRtCnaeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-400">
+              <option value="INDUSTRIA_GERAL" data-rate="29.04" data-cnae="2511-0/00">2511-0/00 • Indústria & Manufatura Geral (Alíquota Padrão ~29,04%)</option>
+              <option value="COMERCIO_ATACADO" data-rate="29.04" data-cnae="4663-0/00">4663-0/00 • Comércio Atacadista / Distribuição (Padrão ~29,04%)</option>
+              <option value="COMERCIO_VAREJO" data-rate="29.04" data-cnae="4744-0/99">4744-0/99 • Comércio Varejista Geral (Padrão ~29,04%)</option>
+              <option value="SERVICOS_PROF" data-rate="20.33" data-cnae="6201-5/01">6201-5/01 • Serviços Profissionais / TI / Eng. (Redução 30% → ~20,33%)</option>
+              <option value="AGRO_INSUMOS" data-rate="11.62" data-cnae="2013-4/00">2013-4/00 • Agropecuária, Alimentos & Insumos (Redução 60% → ~11,62%)</option>
+              <option value="SAUDE_EDUCACAO" data-rate="11.62" data-cnae="8630-5/03">8630-5/03 • Saúde, Dispositivos Médicos & Educação (Redução 60% → ~11,62%)</option>
+              <option value="TRANSPORTE_CARGAS" data-rate="17.42" data-cnae="4930-2/02">4930-2/02 • Transporte Rodoviário de Cargas (Redução 40% → ~17,42%)</option>
+              <option value="CESTA_BASICA" data-rate="0.0" data-cnae="1091-1/01">1091-1/01 • Cesta Básica Nacional (Alíquota Zero → 0,0%)</option>
+            </select>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <span class="text-[11px] text-slate-400">Ou informe o CNAE exato:</span>
+              <input id="rtCustomCnaeCode" type="text" oninput="estimateRateFromCnaeInput()" placeholder="Ex: 6201-5/01" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-mono text-amber-300 w-32 focus:outline-none focus:border-amber-400" />
+              <span id="rtCnaeAutoDetectBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                Regra Geral LC 214 (CBS 11,34% + IBS 17,70% = 29,04%)
+              </span>
+            </div>
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block font-bold text-slate-300 mb-1.5">Regime Tributário Atual da Empresa</label>
+            <select id="rtTaxRegime" onchange="handleRtRegimeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-400">
+              <option value="LUCRO_REAL">Lucro Real (PIS/COFINS Não-Cumulativo + ICMS/IPI)</option>
+              <option value="LUCRO_PRESUMIDO">Lucro Presumido (PIS/COFINS 3,65% + ICMS/ISS)</option>
+              <option value="SIMPLES_HIBRIDO">Simples Nacional — Opção Híbrida (IBS/CBS por fora p/ Crédito B2B)</option>
+              <option value="SIMPLES_DENTRO">Simples Nacional — Recolhimento Único (DAS por dentro)</option>
+            </select>
+            <p id="rtRegimeNote" class="text-[11px] text-slate-400 mt-1.5">
+              Compara a carga tributária atual apurada no ERP contra o saldo líquido de IBS/CBS.
+            </p>
+          </div>
+
+          <div class="md:col-span-3 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between font-bold text-slate-300 mb-1">
+                <span>Alíquota Efetiva IBS+CBS:</span>
+                <span id="rtEffectiveRateLabel" class="text-amber-300 font-mono text-sm">29,04%</span>
+              </div>
+              <input id="rtRateSlider" type="range" min="0" max="32" step="0.01" value="29.04" oninput="renderReformaTributaria()" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+            <div class="mt-2">
+              <div class="flex justify-between font-bold text-slate-300 mb-1">
+                <span>Aproveitamento Crédito Compras:</span>
+                <span id="rtCreditShareLabel" class="text-emerald-300 font-mono">85%</span>
+              </div>
+              <input id="rtCreditShareSlider" type="range" min="0" max="100" step="5" value="85" oninput="renderReformaTributaria()" class="w-full accent-emerald-400 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Débitos IBS + CBS (Vendas)</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">Saídas</span>
+          </div>
+          <div id="rtDebitosValor" class="text-2xl font-bold text-rose-700">R$ 0</div>
+          <p id="rtDebitosSub" class="text-xs text-slate-500 mt-1.5">Base Vendas: R$ 0</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Créditos IBS + CBS (Compras)</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Entradas</span>
+          </div>
+          <div id="rtCreditosValor" class="text-2xl font-bold text-emerald-700">- R$ 0</div>
+          <p id="rtCreditosSub" class="text-xs text-slate-500 mt-1.5">Base Compras + Despesas: R$ 0</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-blue-200 bg-blue-50/30 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-950">3. Imposto Líquido a Recolher</span>
+            <span class="px-2 py-0.5 rounded-full bg-blue-950 text-white text-[10px] font-bold">Débito - Crédito</span>
+          </div>
+          <div id="rtLiquidoPagarValor" class="text-2xl font-bold text-blue-950">R$ 0</div>
+          <p id="rtCargaEfetivaReal" class="text-xs font-semibold text-blue-800 mt-1.5">Carga efetiva sobre receita: 0,0%</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">4. Variação vs. Sistema Atual</span>
+            <span id="rtDeltaBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">Comparativo</span>
+          </div>
+          <div id="rtDeltaValor" class="text-2xl font-bold text-slate-900">R$ 0</div>
+          <p id="rtSistemaAtualSub" class="text-xs text-slate-500 mt-1.5">Tributos atuais no período: R$ 0</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Memória de Apuração Não-Cumulativa (IBS + CBS)</h3>
+              <p class="text-xs text-slate-500">Compensação financeira integral entre débitos nas saídas e créditos nas aquisições</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">LC 214/2025</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">Componente da Apuração</th>
+                  <th class="py-2.5 text-right">Base de Cálculo</th>
+                  <th class="py-2.5 text-right">Alíquota</th>
+                  <th class="py-2.5 text-right">Valor Apurado</th>
+                </tr>
+              </thead>
+              <tbody id="rtMemoryTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Diagnóstico Executivo & Pontos de Atenção</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Análise automática conforme seu regime e perfil de compras</p>
+
+            <div id="rtInsightsList" class="mt-4 space-y-3 text-xs"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+            <div class="font-bold flex items-center gap-1.5 mb-1">
+              <i class="ph-bold ph-warning-circle text-amber-700 text-base"></i>
+              <span>Atenção ao Split Payment & Fornecedores do Simples</span>
+            </div>
+            <p class="text-[11px] leading-relaxed text-amber-900">
+              Compras de fornecedores optantes pelo Simples Nacional (sem recolhimento híbrido) transferem crédito reduzido (~3,5% a 7%). Revise o mix de fornecedores na aba <strong>Compras</strong> para maximizar seu crédito de IBS/CBS.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-blue-950 text-amber-300 flex items-center justify-center">
+              <i class="ph-bold ph-book-open-text text-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">Guia Executivo: O que Muda na Prática com a Reforma Tributária?</h3>
+              <p class="text-xs text-slate-500">Resumo objetivo da Emenda Constitucional 132/2023 e Lei Complementar 214/2025 para tomada de decisão</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-[11px] font-bold">
+            IVA Dual (CBS + IBS)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="font-bold text-blue-950 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-blue-950 text-white text-[10px] flex items-center justify-center">1</span>
+              <span>Substituição de 5 Tributos</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              <strong>PIS, COFINS e IPI</strong> dão lugar à <strong>CBS</strong> (Federal, estimada em <strong>11,34%</strong>). Já <strong>ICMS e ISS</strong> são substituídos pelo <strong>IBS</strong> (Estadual/Municipal, ~<strong>17,70%</strong>), totalizando a referência de <strong>29,04%</strong>.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="font-bold text-emerald-900 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-emerald-700 text-white text-[10px] flex items-center justify-center">2</span>
+              <span>Não-Cumulatividade Plena</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              Acaba o conceito restrito de "insumo físico". Toda aquisição tributada (mercadorias, fretes, energia, software, serviços, ativo imobilizado) gera <strong>crédito financeiro integral</strong> para abater o imposto das vendas.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="font-bold text-amber-900 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-amber-600 text-white text-[10px] flex items-center justify-center">3</span>
+              <span>Redutores por CNAE (LC 214)</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              A lei prevê redução de <strong>30%</strong> (profissões regulamentadas), <strong>40%</strong> (transporte), <strong>60%</strong> (saúde, educação, agro, alimentos e insumos) e <strong>Alíquota Zero</strong> (Cesta Básica Nacional).
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="font-bold text-rose-900 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-rose-700 text-white text-[10px] flex items-center justify-center">4</span>
+              <span>Split Payment & Simples</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              No pagamento eletrônico (PIX/Cartão/Boleto), o banco retém o IBS/CBS na liquidação. No <strong>Simples Nacional</strong>, empresas B2B poderão optar pelo recolhimento <strong>Híbrido (por fora)</strong> para transferir crédito cheio.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -957,18 +1238,58 @@
           { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', saldo: 12, consumo: 1.5, lt: 10, fornecedor: 'Weg Equipamentos', sugestao: 25 },
           { codigo: 'AC-4015', nome: 'Eletrodo Revestido E7018 3,25mm', saldo: 850, consumo: 18.0, lt: 4, fornecedor: 'ESAB Brasil', sugestao: 0 }
         ]
+      },
+      producao: {
+        opsAtivas: 18, opsAtraso: 2, ocupacaoPct: 84.5, horasProg: 1352, horasDisp: 1600, oeePct: 79.4,
+        centrosTrabalho: [
+          { nome: 'CT-01 • Corte Laser & Dobra CNC', prog: 410, cap: 440, eficiencia: 86.2 },
+          { nome: 'CT-02 • Usinagem & Tornearia', prog: 360, cap: 400, eficiencia: 81.5 },
+          { nome: 'CT-03 • Solda Robotizada & Caldeiraria', prog: 332, cap: 400, eficiencia: 76.0 },
+          { nome: 'CT-04 • Pintura Eletrostática & Montagem', prog: 250, cap: 360, eficiencia: 74.8 }
+        ],
+        ordens: [
+          {
+            op: 'OP-2026-0841', tipo: 'MTO', produto: 'Conjunto Estrutural Mod. X200', cliente: 'Pedido #4912 • Metalúrgica Horizonte', qtd: 45, centro: 'CT-01 Corte CNC', entrega: '12/12/2026', mrpOk: false, faltaItem: 'Chapa Aço 1020 + Longarina SA',
+            bom: [
+              { codigo: 'SA-501', nome: 'Longarina Soldada Perfil U (Semi-Acabado)', classe: 'SEMI_ACABADO', nec: 90, saldo: 40, unidade: 'pç', origem: 'OP Filha • CT-03 Solda' },
+              { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', classe: 'MATERIA_PRIMA', nec: 270, saldo: 140, unidade: 'kg', origem: 'Gerdau Aços (LT 5d)' },
+              { codigo: 'MP-1109', nome: 'Parafuso Sextavado M12 ZB', classe: 'MATERIA_PRIMA', nec: 360, saldo: 1200, unidade: 'un', origem: 'Estoque Almoxarifado' }
+            ]
+          },
+          {
+            op: 'OP-2026-0842', tipo: 'MTO', produto: 'Redutor Industrial Série R-50', cliente: 'Pedido #4918 • Distribuidora SulBrasil', qtd: 20, centro: 'CT-02 Usinagem', entrega: '14/12/2026', mrpOk: true, faltaItem: '',
+            bom: [
+              { codigo: 'SA-610', nome: 'Carcaça Usinada Ferro Fundido (Semi-Acabado)', classe: 'SEMI_ACABADO', nec: 20, saldo: 28, unidade: 'pç', origem: 'OP Filha • CT-02 Usinagem' },
+              { codigo: 'CP-2088', nome: 'Rolamento Autocompensador 22210', classe: 'MATERIA_PRIMA', nec: 40, saldo: 55, unidade: 'un', origem: 'SKF Rolamentos (LT 8d)' }
+            ]
+          },
+          {
+            op: 'OP-2026-0843', tipo: 'MTS', produto: 'Módulo Transportador 6m (Reposição)', cliente: 'Estoque Mínimo / Ponto de Pedido', qtd: 12, centro: 'CT-03 Solda', entrega: '16/12/2026', mrpOk: false, faltaItem: 'Motor 5CV + Eixo SA',
+            bom: [
+              { codigo: 'SA-712', nome: 'Eixo Motriz Temperado Ø50mm (Semi-Acabado)', classe: 'SEMI_ACABADO', nec: 12, saldo: 5, unidade: 'pç', origem: 'OP Filha • CT-02 Usinagem' },
+              { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', classe: 'MATERIA_PRIMA', nec: 12, saldo: 4, unidade: 'un', origem: 'Weg Equipamentos (LT 10d)' },
+              { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', classe: 'MATERIA_PRIMA', nec: 180, saldo: 220, unidade: 'kg', origem: 'Gerdau Aços (LT 5d)' }
+            ]
+          },
+          {
+            op: 'OP-2026-0844', tipo: 'MTO', produto: 'Painel Comando Elétrico IP65', cliente: 'Pedido #4925 • Engenharia Alfa', qtd: 30, centro: 'CT-04 Montagem', entrega: '19/12/2026', mrpOk: true, faltaItem: '',
+            bom: [
+              { codigo: 'SA-805', nome: 'Gabinete Metálico Pintado IP65 (Semi-Acabado)', classe: 'SEMI_ACABADO', nec: 30, saldo: 34, unidade: 'pç', origem: 'OP Filha • CT-04 Pintura' },
+              { codigo: 'EL-4120', nome: 'Inversor de Frequência 7,5CV', classe: 'MATERIA_PRIMA', nec: 30, saldo: 42, unidade: 'un', origem: 'Weg Equipamentos (LT 6d)' }
+            ]
+          },
+          {
+            op: 'OP-2026-0845', tipo: 'MTS', produto: 'Flange Usinada Padrão DN100', cliente: 'Estoque de Segurança (Giro A)', qtd: 80, centro: 'CT-02 Usinagem', entrega: '21/12/2026', mrpOk: true, faltaItem: '',
+            bom: [
+              { codigo: 'MP-1204', nome: 'Tarugo Aço Inox 304 Ø120mm', classe: 'MATERIA_PRIMA', nec: 160, saldo: 310, unidade: 'kg', origem: 'Aperam Inox (LT 7d)' }
+            ]
+          }
+        ]
       }
     };
 
     const database = {
-      CONSOLIDATED: JSON.parse(JSON.stringify(demoConsolidated)),
-      consolidated: JSON.parse(JSON.stringify(demoConsolidated))
-    };
-
-    const rolePolicies = {
-      ADMIN: { label: 'Diretor / Admin (Visão 100%)', allowedSellers: ['ALL'], canSeeCorporateTabs: true },
-      MANAGER: { label: 'Gerente Comercial (Equipe: Carlos Eduardo + Fernanda Lima)', allowedSellers: ['Carlos Eduardo (SP)', 'Fernanda Lima (PR)'], canSeeCorporateTabs: false },
-      SELLER: { label: 'Vendedor (Carteira Exclusiva: Carlos Eduardo)', allowedSellers: ['Carlos Eduardo (SP)'], canSeeCorporateTabs: false }
+      CONSOLIDATED: JSON.parse(JSON.stringify(demoConsolidated))
     };
 
     let currentCompanyKey = 'CONSOLIDATED';
@@ -982,8 +1303,14 @@
       factor: 1.0
     };
 
+    const rolePolicies = {
+      ADMIN: { label: 'Diretor / Admin (100%)', allowedSellers: ['ALL'], canSeeCorporateTabs: true },
+      MANAGER: { label: 'Gerente: Equipe (Carlos + Fernanda)', allowedSellers: ['Carlos Eduardo (SP)', 'Fernanda Lima (PR)'], canSeeCorporateTabs: false },
+      SELLER: { label: 'Vendedor: Só Carlos Eduardo', allowedSellers: ['Carlos Eduardo (SP)'], canSeeCorporateTabs: false }
+    };
+
     function formatIsoToBr(iso) {
-      if (!iso) return '';
+      if (!iso || !iso.includes('-')) return iso || '';
       const [y, m, d] = iso.split('-');
       return `${d}/${m}/${y}`;
     }
@@ -1756,7 +2083,8 @@
             cobertura: 35,
             ruptura: estItensApi.filter(i => i.sugestao > 0).length,
             itens: estItensApi.length > 0 ? estItensApi : demoConsolidated.estoque.itens
-          }
+          },
+          producao: demoConsolidated.producao
         };
 
         if (dwBtnLabel) dwBtnLabel.innerText = `API: ${liveApiState.dwDatabase} (Online)`;
@@ -2181,35 +2509,201 @@
           </tr>
         `;
       }).join('');
+
+      renderProducaoTab();
     }
 
     function renderRfbProspects() {
+      const tbody = document.getElementById('rfbLeadsBody');
+      if (!tbody) return;
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
-      const uf = document.getElementById('rfbStateFilter').value;
-      const query = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
+      const leads = (data && data.vendas && data.vendas.rfbLeads) || demoConsolidated.vendas.rfbLeads;
+      tbody.innerHTML = leads.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 font-bold text-slate-900">${l.razao}<span class="block text-[10px] font-mono font-normal text-slate-500">${l.cnpj}</span></td>
+          <td class="py-2.5 text-slate-700">${l.cnae}</td>
+          <td class="py-2.5 font-semibold text-slate-700">${l.cidade}/${l.uf}</td>
+          <td class="py-2.5 text-right font-bold text-slate-900">${fmtBRL(l.capital)}</td>
+          <td class="py-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">${l.score}%</span></td>
+          <td class="py-2.5 text-right">
+            <button onclick="showToast('Lead ${l.razao} enviado para o funil do CRM!')" class="px-2.5 py-1 rounded-lg bg-blue-950 text-white font-bold text-[11px]">
+              Prospectar
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
 
-      const leads = data.vendas.rfbLeads.filter(l => {
-        const matchUf = uf === 'ALL' || l.uf === uf;
-        const matchText = !query || l.cnae.toLowerCase().includes(query) || l.razao.toLowerCase().includes(query) || l.cidade.toLowerCase().includes(query);
-        return matchUf && matchText;
-      });
+    function renderProducaoTab() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      if (!data) return;
 
-      document.getElementById('rfbProspectsBody').innerHTML = leads.length === 0
-        ? `<tr><td colspan="6" class="py-6 px-4 text-center text-slate-300">Nenhuma empresa encontrada na base RFB para o filtro informado.</td></tr>`
-        : leads.map(l => `
-            <tr class="hover:bg-white/5">
-              <td class="py-3 px-4 font-bold text-white">${l.razao}<span class="block text-[10px] font-mono text-slate-400">${l.cnpj}</span></td>
-              <td class="py-3 px-4 text-slate-300">${l.cnae}</td>
-              <td class="py-3 px-4 text-slate-300">${l.cidade}/${l.uf}</td>
-              <td class="py-3 px-4 text-right font-bold text-amber-300">${fmtBRL(l.capital)}</td>
-              <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${l.score}%</span></td>
-              <td class="py-3 px-4 text-right">
-                <button onclick="showToast('Lead ${l.razao} enviado para prospecção no CRM!')" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[11px] hover:bg-amber-300">
-                  + Prospectar
-                </button>
+      const prod = data.producao || demoConsolidated.producao;
+      const scenario = document.getElementById('pcpScenarioSelector')?.value || 'BOTH';
+      const horizon = parseInt(document.getElementById('pcpHorizonSelector')?.value || '15', 10);
+      const hFactor = +(horizon / 15).toFixed(2);
+
+      const allOrders = prod.ordens || [];
+      const filteredOrders = scenario === 'BOTH'
+        ? allOrders
+        : allOrders.filter(o => o.tipo === scenario);
+
+      const scenarioRatio = allOrders.length > 0 ? (filteredOrders.length / allOrders.length) : 1;
+      const opsTotal = Math.max(filteredOrders.length, Math.round(prod.opsAtivas * scenarioRatio * hFactor));
+      const opsAtraso = filteredOrders.filter(o => !o.mrpOk).length;
+      const horasProg = Math.round(prod.horasProg * scenarioRatio * hFactor);
+      const horasDisp = Math.round(prod.horasDisp * hFactor);
+      const ocupacaoPct = horasDisp > 0 ? Math.min(100, +((horasProg / horasDisp) * 100).toFixed(1)) : 0;
+
+      const missingItemsCount = filteredOrders.reduce((acc, o) => {
+        const misses = (o.bom || []).filter(b => b.saldo < b.nec).length;
+        return acc + misses;
+      }, 0);
+
+      const summaryMap = {
+        BOTH: 'Política Híbrida (MTO + MTS): considera carteira de pedidos confirmados + reposição de estoque de segurança.',
+        MTO: 'Política Sob Encomenda (MTO): considera apenas ordens vinculadas a pedidos de venda firmes.',
+        MTS: 'Política Para Estoque (MTS): considera apenas ordens de reposição de estoque mínimo e giro A.'
+      };
+
+      const summaryBox = document.getElementById('pcpScenarioSummaryBox');
+      if (summaryBox) {
+        summaryBox.innerHTML = `
+          <span><strong class="text-amber-300">Política Ativa:</strong> ${summaryMap[scenario] || summaryMap.BOTH}</span>
+          <span class="font-bold text-white">${filteredOrders.length} OPs críticas no horizonte de ${horizon} dias</span>
+        `;
+      }
+
+      document.getElementById('pcpOpsAtivasValor').innerText = `${opsTotal} OPs`;
+      document.getElementById('pcpOpsAtrasadasSub').innerText = `${opsAtraso} com alerta de estrutura MRP`;
+      document.getElementById('pcpCapacidadePct').innerText = fmtPct(ocupacaoPct);
+      document.getElementById('pcpHorasSub').innerText = `${horasProg}h programadas / ${horasDisp}h disponíveis`;
+      document.getElementById('pcpOeePct').innerText = fmtPct(prod.oeePct);
+      document.getElementById('pcpGargalosQtd').innerText = `${missingItemsCount} itens`;
+
+      const wcContainer = document.getElementById('pcpWorkCentersContainer');
+      if (wcContainer) {
+        wcContainer.innerHTML = (prod.centrosTrabalho || []).map(wc => {
+          const prog = Math.round(wc.prog * scenarioRatio * hFactor);
+          const cap = Math.max(1, Math.round(wc.cap * hFactor));
+          const pct = Math.min(100, Math.round((prog / cap) * 100));
+          const barColor = pct >= 90 ? 'bg-rose-500' : (pct >= 75 ? 'bg-amber-500' : 'bg-blue-900');
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-900">${wc.nome}</span>
+                <span class="font-bold ${pct >= 90 ? 'text-rose-600' : 'text-blue-950'}">${pct}% (${prog}h / ${cap}h)</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div style="width: ${pct}%" class="h-full rounded-full ${barColor} bar-animate"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>OEE do Centro: <strong class="text-emerald-700">${fmtPct(wc.eficiencia)}</strong></span>
+                <span>${pct >= 90 ? 'Gargalo / Hora Extra' : 'Capacidade Saudável'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('pcpOrdersTableBody').innerHTML = filteredOrders.map((o, idx) => {
+        const bomList = o.bom || [];
+        const missingSemi = bomList.filter(b => b.classe === 'SEMI_ACABADO' && b.saldo < b.nec);
+        const missingMp = bomList.filter(b => b.classe === 'MATERIA_PRIMA' && b.saldo < b.nec);
+        const rowId = `bom-detail-${idx}`;
+
+        let statusBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">Estrutura 100% OK</span>`;
+        if (missingSemi.length > 0 || missingMp.length > 0) {
+          const tags = [];
+          if (missingSemi.length > 0) tags.push(`${missingSemi.length} Semi-Acab.`);
+          if (missingMp.length > 0) tags.push(`${missingMp.length} Mat-Prima`);
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10px]">Falta: ${tags.join(' + ')}</span>`;
+        }
+
+        const bomRowsHtml = bomList.map(b => {
+          const deficit = Math.max(0, b.nec - b.saldo);
+          const isSemi = b.classe === 'SEMI_ACABADO';
+          return `
+            <tr class="border-t border-slate-200/70 bg-white">
+              <td class="py-2 px-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${isSemi ? 'bg-purple-100 text-purple-900' : 'bg-amber-100 text-amber-900'}">
+                    ${isSemi ? 'Semi-Acabado' : 'Matéria-Prima'}
+                  </span>
+                  <span class="font-bold text-slate-800">${b.nome}</span>
+                </div>
+                <span class="text-[10px] font-mono text-slate-400">${b.codigo} • ${b.origem}</span>
+              </td>
+              <td class="py-2 px-2 text-right font-semibold text-slate-700">${b.nec} ${b.unidade}</td>
+              <td class="py-2 px-2 text-right font-semibold text-slate-700">${b.saldo} ${b.unidade}</td>
+              <td class="py-2 px-2 text-right font-bold ${deficit > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                ${deficit > 0 ? `- ${deficit} ${b.unidade}` : 'Atendido'}
+              </td>
+              <td class="py-2 px-3 text-right">
+                ${deficit > 0
+                  ? (isSemi
+                      ? `<button onclick="showToast('OP Filha gerada para produzir ${deficit} ${b.unidade} de ${b.codigo}!')" class="px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold text-[10px]">Gerar OP Filha</button>`
+                      : `<button onclick="showToast('Solicitação de Compra gerada para ${deficit} ${b.unidade} de ${b.codigo}!')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px]">Comprar MP</button>`)
+                  : `<span class="text-[10px] font-semibold text-emerald-700">Reservado</span>`
+                }
               </td>
             </tr>
-          `).join('');
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50 cursor-pointer" onclick="toggleBomRow('${rowId}')">
+            <td class="py-2.5 font-bold text-slate-900">
+              <div class="flex items-center gap-1.5">
+                <i class="ph-bold ph-caret-down text-slate-400 text-xs"></i>
+                <span>${o.produto}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${o.tipo === 'MTO' ? 'bg-blue-100 text-blue-900' : 'bg-purple-100 text-purple-900'}">${o.tipo === 'MTO' ? 'Pedido' : 'Estoque'}</span>
+              </div>
+              <span class="block text-[10px] font-mono text-slate-400 pl-4">${o.op} • ${o.cliente}</span>
+            </td>
+            <td class="py-2.5 text-right font-bold text-slate-800">${o.qtd} un</td>
+            <td class="py-2.5 font-semibold text-blue-950">${o.centro}</td>
+            <td class="py-2.5 text-slate-600">${o.entrega}</td>
+            <td class="py-2.5 text-center">${statusBadge}</td>
+            <td class="py-2.5 text-right" onclick="event.stopPropagation()">
+              <button onclick="toggleBomRow('${rowId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] mr-1">
+                Estrutura (${bomList.length})
+              </button>
+              ${o.mrpOk
+                ? `<button onclick="showToast('Ordem ${o.op} liberada para apontamento fabril!')" class="px-2.5 py-1 rounded-lg bg-blue-950 text-white font-bold text-[11px]">Liberar OP</button>`
+                : `<button onclick="toggleBomRow('${rowId}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px]">Resolver</button>`
+              }
+            </td>
+          </tr>
+          <tr id="${rowId}" class="${o.mrpOk ? 'hidden' : ''} bg-slate-50/90">
+            <td colspan="6" class="p-3">
+              <div class="rounded-xl border border-slate-200 overflow-hidden shadow-inner">
+                <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-slate-800">Explosão de Estrutura (BOM / MRP) — ${o.produto}</span>
+                  <span class="text-slate-500">Diferenciação automática: <strong>Semi-Acabado (OP Filha)</strong> vs. <strong>Matéria-Prima (Compra)</strong></span>
+                </div>
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr class="bg-slate-50 text-[10px] font-bold uppercase text-slate-400">
+                      <th class="py-1.5 px-3">Componente / Classificação</th>
+                      <th class="py-1.5 px-2 text-right">Necessário</th>
+                      <th class="py-1.5 px-2 text-right">Disponível</th>
+                      <th class="py-1.5 px-2 text-right">Balanço MRP</th>
+                      <th class="py-1.5 px-3 text-right">Ação Imediata</th>
+                    </tr>
+                  </thead>
+                  <tbody>${bomRowsHtml}</tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleBomRow(rowId) {
+      const el = document.getElementById(rowId);
+      if (el) el.classList.toggle('hidden');
     }
 
     function updateSplitPayment() {
@@ -2224,6 +2718,249 @@
       document.getElementById('splitBrutoVal').innerText = fmtBRL(bruto);
       document.getElementById('splitRetidoVal').innerText = `- ${fmtBRL(retido)}`;
       document.getElementById('splitLiquidoVal').innerText = fmtBRL(liquido);
+
+      renderReformaTributaria();
+    }
+
+    function handleRtCnaeChange() {
+      const sel = document.getElementById('rtCnaeProfile');
+      const opt = sel.options[sel.selectedIndex];
+      const rate = parseFloat(opt.dataset.rate || '29.04');
+      const cnae = opt.dataset.cnae || '';
+      const badge = document.getElementById('rtCnaeAutoDetectBadge');
+      const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
+
+      if (regime === 'SIMPLES_DENTRO') {
+        document.getElementById('rtRateSlider').value = 7.5;
+        if (badge) badge.innerText = 'Simples por Dentro (DAS ~7,5% sem crédito)';
+      } else {
+        document.getElementById('rtRateSlider').value = rate;
+        if (badge) {
+          badge.innerText = rate === 0
+            ? 'Alíquota Zero (Cesta Básica LC 214)'
+            : rate < 29.04
+              ? `Redução Setorial LC 214 aplicada (${rate.toFixed(2).replace('.', ',')}%)`
+              : 'Regra Geral LC 214 (CBS 11,34% + IBS 17,70% = 29,04%)';
+        }
+      }
+      const customCnae = document.getElementById('rtCustomCnaeCode');
+      if (customCnae && !customCnae.value) customCnae.placeholder = `Ex: ${cnae}`;
+      renderReformaTributaria();
+    }
+
+    function estimateRateFromCnaeInput() {
+      const raw = (document.getElementById('rtCustomCnaeCode')?.value || '').replace(/\D/g, '');
+      const badge = document.getElementById('rtCnaeAutoDetectBadge');
+      const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
+      if (raw.length < 2) return;
+
+      const div2 = parseInt(raw.slice(0, 2), 10);
+      const grp4 = raw.slice(0, 4);
+      let profile = 'INDUSTRIA_GERAL';
+      let estimatedRate = 29.04;
+      let label = 'Regra Geral LC 214 (29,04%)';
+
+      if (grp4 === '1091' || grp4 === '1061' || grp4 === '1051') {
+        profile = 'CESTA_BASICA';
+        estimatedRate = 0.0;
+        label = `CNAE ${raw.slice(0, 4)}: Cesta Básica Nacional (Alíquota Zero)`;
+      } else if ((div2 >= 1 && div2 <= 3) || div2 === 10 || div2 === 11 || grp4 === '2013') {
+        profile = 'AGRO_INSUMOS';
+        estimatedRate = 11.62;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Agro / Alimentos (Redução 60% → 11,62%)`;
+      } else if (div2 === 85 || (div2 >= 86 && div2 <= 88) || grp4 === '2110' || grp4 === '2121' || grp4 === '3250') {
+        profile = 'SAUDE_EDUCACAO';
+        estimatedRate = 11.62;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Saúde / Educação (Redução 60% → 11,62%)`;
+      } else if (div2 >= 49 && div2 <= 51) {
+        profile = 'TRANSPORTE_CARGAS';
+        estimatedRate = 17.42;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Transporte (Redução 40% → 17,42%)`;
+      } else if ([62, 63, 69, 70, 71, 72, 73, 74, 75].includes(div2)) {
+        profile = 'SERVICOS_PROF';
+        estimatedRate = 20.33;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Serviços Profissionais / TI (Redução 30% → 20,33%)`;
+      } else if (div2 >= 45 && div2 <= 46) {
+        profile = 'COMERCIO_ATACADO';
+        estimatedRate = 29.04;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Atacadista (Padrão 29,04%)`;
+      } else if (div2 === 47) {
+        profile = 'COMERCIO_VAREJO';
+        estimatedRate = 29.04;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Varejista (Padrão 29,04%)`;
+      } else {
+        profile = 'INDUSTRIA_GERAL';
+        estimatedRate = 29.04;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Indústria / Serviços Gerais (Padrão 29,04%)`;
+      }
+
+      const sel = document.getElementById('rtCnaeProfile');
+      if (sel) sel.value = profile;
+
+      if (regime === 'SIMPLES_DENTRO') {
+        document.getElementById('rtRateSlider').value = 7.5;
+        if (badge) badge.innerText = 'Simples por Dentro (DAS ~7,5% sem crédito)';
+      } else {
+        document.getElementById('rtRateSlider').value = estimatedRate;
+        if (badge) badge.innerText = label;
+      }
+      renderReformaTributaria();
+    }
+
+    function handleRtRegimeChange() {
+      const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
+      const creditSlider = document.getElementById('rtCreditShareSlider');
+      if (regime === 'SIMPLES_DENTRO') {
+        document.getElementById('rtRateSlider').value = 7.5;
+        if (creditSlider) creditSlider.value = 0;
+        const badge = document.getElementById('rtCnaeAutoDetectBadge');
+        if (badge) badge.innerText = 'Simples por Dentro (DAS ~7,5% sem crédito)';
+      } else {
+        if (creditSlider && Number(creditSlider.value) === 0) creditSlider.value = 85;
+        const customRaw = (document.getElementById('rtCustomCnaeCode')?.value || '').replace(/\D/g, '');
+        if (customRaw.length >= 2) estimateRateFromCnaeInput();
+        else handleRtCnaeChange();
+        return;
+      }
+      renderReformaTributaria();
+    }
+
+    function renderReformaTributaria() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      if (!data) return;
+
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
+      const vendasBrutas = Math.round(data.vendas.faturado * pFactor);
+      const comprasPeriodo = Math.round(data.compras.mes * pFactor);
+
+      const despesasTributaveis = (data.financeiro.dre || [])
+        .filter(r => /Despesas (Comerciais|Administrativas|Fixas)/i.test(r.rubrica))
+        .reduce((acc, r) => acc + Math.abs(Math.round(r.valor * pFactor)), 0);
+
+      const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
+      const transitionYear = parseInt(document.getElementById('rtTransitionYear')?.value || '2033', 10);
+      const baseRate = parseFloat(document.getElementById('rtRateSlider')?.value || '29.04');
+      const creditSharePct = parseFloat(document.getElementById('rtCreditShareSlider')?.value || '85');
+
+      document.getElementById('rtEffectiveRateLabel').innerText = `${baseRate.toFixed(2).replace('.', ',')}%`;
+      document.getElementById('rtCreditShareLabel').innerText = `${creditSharePct.toFixed(0)}%`;
+
+      const transitionMultiplier = transitionYear === 2026
+        ? (1.0 / 29.04)
+        : transitionYear === 2027
+          ? (11.34 / 29.04)
+          : transitionYear === 2029
+            ? 0.45
+            : 1.0;
+
+      const effectiveRate = +(baseRate * transitionMultiplier).toFixed(2);
+      const cbsRate = transitionYear === 2026
+        ? 0.90
+        : +(effectiveRate * (11.34 / 29.04)).toFixed(2);
+      const ibsRate = +(Math.max(0, effectiveRate - cbsRate)).toFixed(2);
+
+      const impostosDreAtual = Math.abs(
+        Math.round((data.financeiro.dre.find(r => /Impostos sobre Vendas/i.test(r.rubrica))?.valor || 0) * pFactor)
+      );
+      let cargaAtualEstimada = impostosDreAtual;
+      if (cargaAtualEstimada <= 0) {
+        if (regime === 'LUCRO_REAL') cargaAtualEstimada = Math.round(vendasBrutas * 0.165);
+        else if (regime === 'LUCRO_PRESUMIDO') cargaAtualEstimada = Math.round(vendasBrutas * 0.145);
+        else cargaAtualEstimada = Math.round(vendasBrutas * 0.095);
+      }
+
+      let debitosIbsCbs = 0;
+      let creditosCompras = 0;
+      let creditosDespesas = 0;
+      let regimeNote = '';
+
+      if (regime === 'SIMPLES_DENTRO') {
+        debitosIbsCbs = Math.round(vendasBrutas * 0.075);
+        creditosCompras = 0;
+        creditosDespesas = 0;
+        regimeNote = 'No Simples por dentro (DAS), você não toma crédito de compras e transfere crédito reduzido aos clientes B2B.';
+      } else {
+        debitosIbsCbs = Math.round(vendasBrutas * (effectiveRate / 100));
+        const baseComprasCred = Math.round(comprasPeriodo * (creditSharePct / 100));
+        const baseDespCred = Math.round(despesasTributaveis * 0.65 * (creditSharePct / 100));
+        creditosCompras = Math.round(baseComprasCred * (effectiveRate / 100));
+        creditosDespesas = Math.round(baseDespCred * (effectiveRate / 100));
+        regimeNote = regime === 'SIMPLES_HIBRIDO'
+          ? 'Modo Híbrido (LC 214): apura IBS/CBS por fora com crédito integral sobre compras e transfere 100% de crédito aos clientes B2B.'
+          : 'Não-cumulatividade plena: todo insumo, mercadoria e despesa operacional tributada gera crédito financeiro direto.';
+      }
+
+      document.getElementById('rtRegimeNote').innerText = regimeNote;
+
+      const totalCreditos = creditosCompras + creditosDespesas;
+      const impostoLiquidoReforma = Math.max(0, debitosIbsCbs - totalCreditos);
+      const cargaEfetivaSobreVenda = vendasBrutas > 0 ? ((impostoLiquidoReforma / vendasBrutas) * 100) : 0;
+
+      const residuoAntigo = transitionYear === 2033 ? 0 : Math.round(cargaAtualEstimada * (1 - transitionMultiplier));
+      const cargaTotalComparavel = impostoLiquidoReforma + residuoAntigo;
+      const deltaReforma = cargaTotalComparavel - cargaAtualEstimada;
+
+      document.getElementById('rtDebitosValor').innerText = fmtBRL(debitosIbsCbs);
+      document.getElementById('rtDebitosSub').innerText = `Base Vendas: ${fmtBRL(vendasBrutas)} (${effectiveRate.toFixed(1).replace('.', ',')}%)`;
+
+      document.getElementById('rtCreditosValor').innerText = `- ${fmtBRL(totalCreditos)}`;
+      document.getElementById('rtCreditosSub').innerText = `Compras: ${fmtBRL(creditosCompras)} + Desp.: ${fmtBRL(creditosDespesas)}`;
+
+      document.getElementById('rtLiquidoPagarValor').innerText = fmtBRL(impostoLiquidoReforma);
+      document.getElementById('rtCargaEfetivaReal').innerText = `Carga líquida real: ${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}% do faturamento`;
+
+      const deltaEl = document.getElementById('rtDeltaValor');
+      const deltaBadge = document.getElementById('rtDeltaBadge');
+      deltaEl.innerText = `${deltaReforma >= 0 ? '+' : '-'} ${fmtBRL(Math.abs(deltaReforma))}`;
+      deltaEl.className = `text-2xl font-bold ${deltaReforma <= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
+      deltaBadge.innerText = deltaReforma <= 0 ? 'Economia Tributária' : 'Aumento de Carga';
+      deltaBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${deltaReforma <= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`;
+      document.getElementById('rtSistemaAtualSub').innerText = `Carga atual estimada: ${fmtBRL(cargaAtualEstimada)}`;
+
+      document.getElementById('rtMemoryTableBody').innerHTML = `
+        <tr class="bg-slate-50 font-bold text-slate-900">
+          <td class="py-2.5 px-2">(+) Débito CBS (Federal) sobre Vendas</td>
+          <td class="py-2.5 px-2 text-right">${fmtBRL(vendasBrutas)}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${cbsRate.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 px-2 text-right text-rose-700">${fmtBRL(Math.round(vendasBrutas * (cbsRate / 100)))}</td>
+        </tr>
+        <tr class="bg-slate-50 font-bold text-slate-900">
+          <td class="py-2.5 px-2">(+) Débito IBS (Estadual/Municipal) sobre Vendas</td>
+          <td class="py-2.5 px-2 text-right">${fmtBRL(vendasBrutas)}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${ibsRate.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 px-2 text-right text-rose-700">${fmtBRL(Math.round(vendasBrutas * (ibsRate / 100)))}</td>
+        </tr>
+        <tr>
+          <td class="py-2.5 px-2 text-slate-700">(-) Crédito IBS/CBS sobre Compras de Mercadorias/Insumos (${creditSharePct}%)</td>
+          <td class="py-2.5 px-2 text-right">${fmtBRL(Math.round(comprasPeriodo * (creditSharePct / 100)))}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 px-2 text-right font-bold text-emerald-700">- ${fmtBRL(creditosCompras)}</td>
+        </tr>
+        <tr>
+          <td class="py-2.5 px-2 text-slate-700">(-) Crédito IBS/CBS sobre Despesas Operacionais Tributáveis</td>
+          <td class="py-2.5 px-2 text-right">${fmtBRL(Math.round(despesasTributaveis * 0.65 * (creditSharePct / 100)))}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 px-2 text-right font-bold text-emerald-700">- ${fmtBRL(creditosDespesas)}</td>
+        </tr>
+        <tr class="bg-blue-50/90 font-bold text-blue-950 text-sm">
+          <td class="py-3 px-2">(=) Saldo Líquido IBS + CBS a Recolher no Período</td>
+          <td class="py-3 px-2 text-right">—</td>
+          <td class="py-3 px-2 text-right font-mono">${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}%</td>
+          <td class="py-3 px-2 text-right">${fmtBRL(impostoLiquidoReforma)}</td>
+        </tr>
+      `;
+
+      const relacaoComprasVendas = vendasBrutas > 0 ? ((comprasPeriodo / vendasBrutas) * 100).toFixed(1) : '0.0';
+      document.getElementById('rtInsightsList').innerHTML = `
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
+          <strong class="block mb-0.5">Relação Compras / Vendas no Período: ${relacaoComprasVendas.replace('.', ',')}%</strong>
+          <span>Quanto maior a participação de compras e despesas com crédito integral, menor é a alíquota líquida efetiva (atualmente projetada em <strong>${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}%</strong> sobre o faturamento).</span>
+        </div>
+        <div class="p-3 rounded-xl ${deltaReforma <= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-rose-50 border-rose-200 text-rose-950'}">
+          <strong class="block mb-0.5">${deltaReforma <= 0 ? 'Ganho de Competitividade Tributária' : 'Necessidade de Repasse / Revisão de Precificação'}</strong>
+          <span>Em relação à carga atual estimada (<strong>${fmtBRL(cargaAtualEstimada)}</strong>), o modelo ${transitionYear} representa uma variação líquida de <strong>${deltaReforma >= 0 ? '+' : '-'}${fmtBRL(Math.abs(deltaReforma))}</strong> no resultado operacional.</span>
+        </div>
+      `;
     }
 
     function openDwModal() {
