@@ -177,8 +177,8 @@ function resolveDateRange(query) {
 // ============================================================================
 // 5. ROTAS DE AUTENTICAÇÃO E GESTÃO DE USUÁRIOS MULTI-DW
 // ============================================================================
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', defaultDw: DEFAULT_DW, timestamp: new Date().toISOString() });
+app.get(['/health', '/api/health'], (req, res) => {
+  res.status(200).json({ status: 'ok', defaultDw: DEFAULT_DW, timestamp: new Date().toISOString() });
 });
 
 app.post('/api/auth/login', (req, res) => {
