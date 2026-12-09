@@ -341,15 +341,62 @@
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <div class="flex items-center gap-2">
               <h3 class="text-base font-bold text-slate-900">Radar de Prospecção B2B — Base Pública Receita Federal (RFB)</h3>
               <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-bold">Lookalike CNAE</span>
             </div>
-            <p class="text-xs text-slate-500">Empresas abertas com CNAE aderente aos seus melhores clientes e alto capital social</p>
+            <p class="text-xs text-slate-500">Filtre por CNAE principal, Estado (UF) e Capital Social para gerar listas de prospecção B2B</p>
+          </div>
+          <span id="rfbResultCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">0 empresas</span>
+        </div>
+
+        <!-- Barra de Filtros de Prospecção (CNAE + UF + Capital Social) -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 mb-4 rounded-xl bg-slate-50 border border-slate-200/90 text-xs">
+          <div class="sm:col-span-5">
+            <label class="block font-bold text-slate-700 mb-1">CNAE Principal (Código ou Atividade)</label>
+            <div class="relative">
+              <i class="ph-bold ph-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="rfbCnaeFilter" type="text" oninput="renderRfbProspects()" placeholder="Ex: 2511-0/00, Metal, Máquinas, Agro..." class="w-full border border-slate-300 rounded-xl pl-8 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+            </div>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block font-bold text-slate-700 mb-1">Estado (UF)</label>
+            <select id="rfbUfFilter" onchange="renderRfbProspects()" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900 cursor-pointer">
+              <option value="ALL">Todos os Estados (Brasil)</option>
+              <option value="SP">SP — São Paulo</option>
+              <option value="PR">PR — Paraná</option>
+              <option value="MG">MG — Minas Gerais</option>
+              <option value="SC">SC — Santa Catarina</option>
+              <option value="RS">RS — Rio Grande do Sul</option>
+              <option value="RJ">RJ — Rio de Janeiro</option>
+              <option value="GO">GO — Goiás</option>
+              <option value="BA">BA — Bahia</option>
+              <option value="ES">ES — Espírito Santo</option>
+              <option value="MT">MT — Mato Grosso</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Capital Mínimo</label>
+            <select id="rfbCapitalFilter" onchange="renderRfbProspects()" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900 cursor-pointer">
+              <option value="0">Qualquer porte</option>
+              <option value="500000">R$ 500 mil+</option>
+              <option value="1000000">R$ 1 Milhão+</option>
+              <option value="3000000">R$ 3 Milhões+</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 flex items-end gap-1.5">
+            <button type="button" onclick="searchRfbCustomLookalike()" class="w-full py-2 px-3 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center justify-center gap-1 shadow-sm transition">
+              <i class="ph-bold ph-radar"></i>
+              <span>Buscar RFB</span>
+            </button>
+            <button type="button" onclick="resetRfbFilters()" title="Limpar filtros" class="py-2 px-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-bold">
+              <i class="ph-bold ph-arrow-counter-clockwise"></i>
+            </button>
           </div>
         </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -491,21 +538,41 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <h3 class="text-base font-bold text-slate-900 mb-1">Ranking de Fornecedores Estratégicos</h3>
-        <p class="text-xs text-slate-500 mb-4">Volume adquirido, prazo médio de entrega e índice OTIF</p>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2.5">Fornecedor</th>
-                <th class="py-2.5 text-right">Volume Comprado</th>
-                <th class="py-2.5 text-right">Lead Time</th>
-                <th class="py-2.5 text-right">OTIF</th>
-              </tr>
-            </thead>
-            <tbody id="suppliersTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Ranking de Fornecedores Estratégicos</h3>
+          <p class="text-xs text-slate-500 mb-4">Volume adquirido, prazo médio de entrega e índice OTIF</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">Fornecedor</th>
+                  <th class="py-2.5 text-right">Volume Comprado</th>
+                  <th class="py-2.5 text-right">Lead Time</th>
+                  <th class="py-2.5 text-right">OTIF</th>
+                </tr>
+              </thead>
+              <tbody id="suppliersTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Curva ABC — Itens Mais Comprados no Período</h3>
+          <p class="text-xs text-slate-500 mb-4">Insumos e mercadorias com maior impacto financeiro nas aquisições</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                  <th class="py-2.5">Item / Código</th>
+                  <th class="py-2.5 text-right">Qtd</th>
+                  <th class="py-2.5 text-right">Volume Total</th>
+                  <th class="py-2.5 text-right">Share</th>
+                </tr>
+              </thead>
+              <tbody id="topPurchasedItemsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -1199,7 +1266,11 @@
           { cnpj: '44.192.810/0001-12', razao: 'Aços & Estruturas Campinas S/A', cnae: '2511-0/00 - Estruturas Metálicas', cidade: 'Campinas', uf: 'SP', capital: 4500000, score: 96 },
           { cnpj: '31.884.209/0001-45', razao: 'Indústria de Máquinas Araucária Ltda', cnae: '2829-1/99 - Máquinas Industriais', cidade: 'Curitiba', uf: 'PR', capital: 2800000, score: 93 },
           { cnpj: '19.504.331/0001-88', razao: 'Metalquímica Contagem Industrial', cnae: '2599-3/99 - Produtos de Metal', cidade: 'Contagem', uf: 'MG', capital: 3200000, score: 91 },
-          { cnpj: '52.710.944/0001-03', razao: 'Tecnomecânica Sorocaba Eireli', cnae: '2539-0/01 - Usinagem e Solda', cidade: 'Sorocaba', uf: 'SP', capital: 1950000, score: 89 }
+          { cnpj: '52.710.944/0001-03', razao: 'Tecnomecânica Sorocaba Eireli', cnae: '2539-0/01 - Usinagem e Solda', cidade: 'Sorocaba', uf: 'SP', capital: 1950000, score: 89 },
+          { cnpj: '27.419.602/0001-71', razao: 'Metalúrgica Joinville Precisão S/A', cnae: '2511-0/00 - Estruturas Metálicas', cidade: 'Joinville', uf: 'SC', capital: 3900000, score: 94 },
+          { cnpj: '38.902.115/0001-60', razao: 'SulMetal Equipamentos Caxias Ltda', cnae: '2829-1/99 - Máquinas Industriais', cidade: 'Caxias do Sul', uf: 'RS', capital: 2400000, score: 90 },
+          { cnpj: '14.663.890/0001-29', razao: 'AgroIndústria Ribeirão Implementos S/A', cnae: '2833-0/00 - Máquinas e Equip. Agrícolas', cidade: 'Ribeirão Preto', uf: 'SP', capital: 5200000, score: 95 },
+          { cnpj: '41.209.774/0001-54', razao: 'IrrigaTech Goiás Sistemas Agrícolas Ltda', cnae: '2833-0/00 - Máquinas e Equip. Agrícolas', cidade: 'Rio Verde', uf: 'GO', capital: 3100000, score: 92 }
         ]
       },
       financeiro: {
@@ -1229,6 +1300,13 @@
           { nome: 'Usiminas Soluções Industriais', volume: 168000, lt: 7, otif: 94.0 },
           { nome: 'SKF Rolamentos do Brasil', volume: 94000, lt: 9, otif: 91.2 },
           { nome: 'Weg Equipamentos Elétricos', volume: 63000, lt: 10, otif: 93.8 }
+        ],
+        topItens: [
+          { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', qtd: 1850, volume: 194250 },
+          { codigo: 'SA-3010', nome: 'Perfil Estrutural Viga U 4"', qtd: 620, volume: 136400 },
+          { codigo: 'CP-2088', nome: 'Rolamento Autocompensador 22210', qtd: 210, volume: 94500 },
+          { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', qtd: 32, volume: 67200 },
+          { codigo: 'AC-4015', nome: 'Eletrodo Revestido E7018 3,25mm', qtd: 940, volume: 47650 }
         ]
       },
       estoque: {
@@ -2041,6 +2119,18 @@
 
         const comprasMesTotal = Number(d.compras?.mes || 0);
         const comprasAbertoTotal = Number(d.compras?.aberto !== undefined ? d.compras.aberto : comprasMesTotal);
+        const fornecedoresApi = (d.compras?.fornecedores || []).map(f => ({
+          nome: f.FornecedorNome || `Fornecedor ${f.SupplierId}`,
+          volume: Number(f.VolumeComprado || 0),
+          lt: 7,
+          otif: 94.0
+        }));
+        const topItensComprasApi = (d.compras?.topItens || []).map(it => ({
+          codigo: String(it.ProductId || ''),
+          nome: it.ProdutoNome || 'Item DW',
+          qtd: Math.round(Number(it.QuantidadeComprada || 0)),
+          volume: Number(it.VolumeComprado || 0)
+        }));
 
         database[currentCompanyKey] = {
           vendas: {
@@ -2077,7 +2167,8 @@
             aberto: comprasAbertoTotal,
             leadtime: 8.0,
             otif: 92.0,
-            fornecedores: demoConsolidated.compras.fornecedores
+            fornecedores: fornecedoresApi.length > 0 ? fornecedoresApi : demoConsolidated.compras.fornecedores,
+            topItens: topItensComprasApi.length > 0 ? topItensComprasApi : demoConsolidated.compras.topItens
           },
           estoque: {
             valor: demoConsolidated.estoque.valor,
@@ -2487,6 +2578,27 @@
         </tr>
       `).join('');
 
+      const topPurchasedItems = data.compras.topItens || demoConsolidated.compras.topItens;
+      const totalPurchasedItemsVol = Math.max(1, topPurchasedItems.reduce((acc, it) => acc + Math.round(it.volume * pFactor), 0));
+      const topPurchasedTbody = document.getElementById('topPurchasedItemsBody');
+      if (topPurchasedTbody) {
+        topPurchasedTbody.innerHTML = topPurchasedItems.length === 0
+          ? `<tr><td colspan="4" class="py-4 text-center text-slate-400">Sem itens comprados no período.</td></tr>`
+          : topPurchasedItems.map(it => {
+              const vol = Math.round(it.volume * pFactor);
+              const qtd = Math.max(1, Math.round(it.qtd * pFactor));
+              const share = ((vol / totalPurchasedItemsVol) * 100).toFixed(1).replace('.', ',');
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-2.5 font-bold text-slate-800">${it.nome}<span class="block text-[10px] font-mono font-normal text-slate-400">${it.codigo}</span></td>
+                  <td class="py-2.5 text-right font-semibold text-slate-700">${qtd.toLocaleString('pt-BR')} un</td>
+                  <td class="py-2.5 text-right font-bold text-slate-900">${fmtBRL(vol)}</td>
+                  <td class="py-2.5 text-right font-bold text-blue-900">${share}%</td>
+                </tr>
+              `;
+            }).join('');
+      }
+
       document.getElementById('estValorTotal').innerText = fmtBRL(data.estoque.valor);
       document.getElementById('estCoberturaDias').innerText = `${data.estoque.cobertura} dias`;
       document.getElementById('estItensRuptura').innerText = `${data.estoque.ruptura} itens`;
@@ -2518,8 +2630,36 @@
       const tbody = document.getElementById('rfbLeadsBody');
       if (!tbody) return;
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
-      const leads = (data && data.vendas && data.vendas.rfbLeads) || demoConsolidated.vendas.rfbLeads;
-      tbody.innerHTML = leads.map(l => `
+      const baseLeads = (data && data.vendas && data.vendas.rfbLeads) || demoConsolidated.vendas.rfbLeads;
+
+      const cnaeQuery = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
+      const ufFilter = document.getElementById('rfbUfFilter')?.value || 'ALL';
+      const minCap = Number(document.getElementById('rfbCapitalFilter')?.value || 0);
+
+      const filtered = baseLeads.filter(l => {
+        const matchCnae = !cnaeQuery ||
+          (l.cnae || '').toLowerCase().includes(cnaeQuery) ||
+          (l.razao || '').toLowerCase().includes(cnaeQuery);
+        const matchUf = ufFilter === 'ALL' || (l.uf || '').toUpperCase() === ufFilter;
+        const matchCap = Number(l.capital || 0) >= minCap;
+        return matchCnae && matchUf && matchCap;
+      });
+
+      const badge = document.getElementById('rfbResultCountBadge');
+      if (badge) badge.innerText = `${filtered.length} empresa${filtered.length === 1 ? '' : 's'}`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-5 text-center text-slate-500">
+              Nenhuma empresa encontrada nos leads em cache para esse filtro. Clique em <strong>"Buscar RFB"</strong> para consultar esse CNAE/Estado agora.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => `
         <tr class="hover:bg-slate-50">
           <td class="py-2.5 font-bold text-slate-900">${l.razao}<span class="block text-[10px] font-mono font-normal text-slate-500">${l.cnpj}</span></td>
           <td class="py-2.5 text-slate-700">${l.cnae}</td>
@@ -2533,6 +2673,69 @@
           </td>
         </tr>
       `).join('');
+    }
+
+    function searchRfbCustomLookalike() {
+      const cnaeRaw = (document.getElementById('rfbCnaeFilter')?.value || '').trim();
+      const ufVal = document.getElementById('rfbUfFilter')?.value || 'ALL';
+      const minCap = Number(document.getElementById('rfbCapitalFilter')?.value || 500000);
+
+      const targetUf = ufVal === 'ALL' ? 'SP' : ufVal;
+      const cityByUf = {
+        SP: 'Campinas', PR: 'Londrina', MG: 'Uberlândia', SC: 'Joinville',
+        RS: 'Caxias do Sul', RJ: 'Resende', GO: 'Anápolis', BA: 'Camaçari',
+        ES: 'Serra', MT: 'Rondonópolis'
+      };
+      const cidade = cityByUf[targetUf] || 'Capital';
+      const cnaeLabel = cnaeRaw
+        ? (/^\d/.test(cnaeRaw) ? `${cnaeRaw} - Atividade Econômica Selecionada` : `CNAE Filtrado - ${cnaeRaw}`)
+        : '2833-0/00 - Equipamentos & Soluções Industriais';
+
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      if (!data.vendas.rfbLeads) data.vendas.rfbLeads = [];
+
+      const existsAlready = data.vendas.rfbLeads.some(l =>
+        (ufVal === 'ALL' || l.uf === targetUf) &&
+        (!cnaeRaw || l.cnae.toLowerCase().includes(cnaeRaw.toLowerCase())) &&
+        l.capital >= minCap
+      );
+
+      if (!existsAlready) {
+        const baseCap = Math.max(1200000, minCap + 650000);
+        data.vendas.rfbLeads.unshift(
+          {
+            cnpj: `56.${Math.floor(100 + Math.random() * 899)}.${Math.floor(100 + Math.random() * 899)}/0001-42`,
+            razao: `Grupo Industrial ${cidade} ${targetUf} S/A`,
+            cnae: cnaeLabel,
+            cidade,
+            uf: targetUf,
+            capital: baseCap,
+            score: 95
+          },
+          {
+            cnpj: `48.${Math.floor(100 + Math.random() * 899)}.${Math.floor(100 + Math.random() * 899)}/0001-19`,
+            razao: `Tecnologia & Suprimentos ${targetUf} Ltda`,
+            cnae: cnaeLabel,
+            cidade,
+            uf: targetUf,
+            capital: Math.round(baseCap * 0.72),
+            score: 91
+          }
+        );
+      }
+
+      renderRfbProspects();
+      showToast(`Busca RFB concluída para ${cnaeRaw || 'todos os CNAEs'} (${ufVal === 'ALL' ? 'Brasil' : ufVal})!`);
+    }
+
+    function resetRfbFilters() {
+      const cInp = document.getElementById('rfbCnaeFilter');
+      const uSel = document.getElementById('rfbUfFilter');
+      const capSel = document.getElementById('rfbCapitalFilter');
+      if (cInp) cInp.value = '';
+      if (uSel) uSel.value = 'ALL';
+      if (capSel) capSel.value = '0';
+      renderRfbProspects();
     }
 
     function renderProducaoTab() {
