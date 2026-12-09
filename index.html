@@ -132,7 +132,7 @@
           <span id="dwBtnLabel">Sessão JWT</span>
         </button>
 
-        <button id="btnUsersManager" onclick="openUsersModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition">
+        <button id="btnUsersManager" onclick="openUsersModal()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition">
           <i class="ph-bold ph-users-three text-blue-950 text-sm"></i>
           <span class="hidden md:inline">Usuários & DWs</span>
         </button>
@@ -1809,6 +1809,21 @@
       companiesLoaded: false
     };
 
+    const SUPER_ADMIN_EMAILS = ['cesar.barbosa@gwti.net'];
+
+    function updateUsersManagerVisibility() {
+      const btn = document.getElementById('btnUsersManager');
+      if (!btn) return;
+      const email = (liveApiState.userEmail || '').trim().toLowerCase();
+      if (liveApiState.enabled && SUPER_ADMIN_EMAILS.includes(email)) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+    }
+
     const monthShortNames = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
     async function handleWebLogin(event) {
@@ -1851,6 +1866,7 @@
 
         document.getElementById('apiHostInput').value = liveApiState.host;
         document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+        updateUsersManagerVisibility();
 
         if (data.role && ['ADMIN', 'MANAGER', 'SELLER'].includes(data.role)) {
           document.getElementById('roleSelector').value = data.role;
@@ -1995,7 +2011,9 @@
       sessionStorage.removeItem('dp_bi_session');
       liveApiState.enabled = false;
       liveApiState.token = null;
+      liveApiState.userEmail = null;
       liveApiState.companiesLoaded = false;
+      updateUsersManagerVisibility();
       document.getElementById('loginPasswordInput').value = '';
       document.getElementById('loginErrorBox').classList.add('hidden');
       closeDwModal();
@@ -3413,6 +3431,7 @@
             liveApiState.userEmail = parsed.userEmail || '';
             document.getElementById('apiHostInput').value = liveApiState.host;
             document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+            updateUsersManagerVisibility();
             document.getElementById('loginOverlay').classList.add('hidden');
             document.getElementById('loginOverlay').classList.remove('flex');
             await fetchAndApplyLiveDashboard();
@@ -3421,6 +3440,7 @@
           sessionStorage.removeItem('dp_bi_session');
         }
       } else {
+        updateUsersManagerVisibility();
         switchToDemoMode();
       }
       renderAll();

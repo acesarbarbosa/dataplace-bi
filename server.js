@@ -39,9 +39,10 @@ const baseDbConfig = {
 // ============================================================================
 // 2. ARMAZENAMENTO LOCAL (USUÁRIOS MULTI-DW, METAS & DE/PARA DRE)
 // ============================================================================
-const USERS_FILE = path.join(__dirname, 'users-store.json');
-const GOALS_FILE = path.join(__dirname, 'goals-store.json');
-const DRE_MAP_FILE = path.join(__dirname, 'dre-mapping.json');
+const DATA_DIR = process.env.DATA_DIR || (fs.existsSync(path.join(__dirname, 'data')) ? path.join(__dirname, 'data') : __dirname);
+const USERS_FILE = path.join(DATA_DIR, 'users-store.json');
+const GOALS_FILE = path.join(DATA_DIR, 'goals-store.json');
+const DRE_MAP_FILE = path.join(DATA_DIR, 'dre-mapping.json');
 
 function hashPassword(pwd) {
   return crypto.createHash('sha256').update(`${pwd}::dataplace_bi_salt`).digest('hex');
@@ -57,32 +58,61 @@ function readJsonStore(filePath, fallback) {
 }
 
 function writeJsonStore(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
 // Garante usuários iniciais se o arquivo ainda não existir
 function ensureDefaultUsers() {
-  const store = readJsonStore(USERS_FILE, null);
-  if (store && Array.isArray(store.users) && store.users.length > 0) return;
-  const initialUsers = [
+  const store = readJsonStore(USERS_FILE, { users: [] });
+  if (!Array.isArray(store.users)) store.users = [];
+  const defaultPassHash = hashPassword(process.env.DEFAULT_ADMIN_PASS || 'dataplace2026');
+
+  const seedUsers = [
+    {
+      email: 'cesar.barbosa@gwti.net',
+      nome: 'César Barbosa (GWTI / Super Admin)',
+      passwordHash: defaultPassHash,
+      dwDatabase: 'REGATEC_DW',
+      role: 'ADMIN',
+      allowedEnterprises: ['ALL']
+    },
+    {
+      email: 'cesar.barbosa@dataplace.com.br',
+      nome: 'César Barbosa (Dataplace)',
+      passwordHash: defaultPassHash,
+      dwDatabase: DEFAULT_DW,
+      role: 'ADMIN',
+      allowedEnterprises: ['ALL']
+    },
     {
       email: 'bi@amp.com.br',
       nome: 'Diretoria AMP',
-      passwordHash: hashPassword(process.env.DEFAULT_ADMIN_PASS || 'dataplace2026'),
-      dwDatabase: DEFAULT_DW,
+      passwordHash: defaultPassHash,
+      dwDatabase: 'AMP_DW',
       role: 'ADMIN',
       allowedEnterprises: ['ALL']
     },
     {
       email: 'bi@regatec.com.br',
       nome: 'Diretoria Regatec',
-      passwordHash: hashPassword(process.env.DEFAULT_ADMIN_PASS || 'dataplace2026'),
+      passwordHash: defaultPassHash,
       dwDatabase: 'REGATEC_DW',
       role: 'ADMIN',
       allowedEnterprises: ['ALL']
     }
   ];
-  writeJsonStore(USERS_FILE, { users: initialUsers });
+
+  let changed = false;
+  for (const seed of seedUsers) {
+    if (!store.users.some(u => u.email.toLowerCase() === seed.email.toLowerCase())) {
+      store.users.push(seed);
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeJsonStore(USERS_FILE, store);
+  }
 }
 ensureDefaultUsers();
 
@@ -222,15 +252,15 @@ app.post('/api/auth/login', (req, res) => {
 
   return res.json({
     sucesso: true,
-    token,
-    dwDatabase,
-    role: found.role || 'ADMIN'
-  });
-});
+const SUPER_ADMIN_EMAILS = ['cesar.barbosa@gwti.net'];
+
+function isSuperAdmin(user) {
+  return Boolean(user && user.email && SUPER_ADMIN_EMAILS.includes(String(user.email).trim().toLowerCase()));
+}
 
 app.get('/api/usuarios', authenticateJWT, (req, res) => {
-  if (req.user.role !== 'ADMIN') {
-    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito a administradores.' });
+  if (!isSuperAdmin(req.user)) {
+    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
   }
   const store = readJsonStore(USERS_FILE, { users: [] });
   const list = (store.users || []).map(u => ({
@@ -245,8 +275,8 @@ app.get('/api/usuarios', authenticateJWT, (req, res) => {
 });
 
 app.post('/api/usuarios', authenticateJWT, (req, res) => {
-  if (req.user.role !== 'ADMIN') {
-    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito a administradores.' });
+  if (!isSuperAdmin(req.user)) {
+    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
   }
   const { nome, email, password, dwDatabase, role, allowedEnterprises } = req.body || {};
   if (!email || !dwDatabase) {
@@ -291,8 +321,8 @@ app.post('/api/usuarios', authenticateJWT, (req, res) => {
 });
 
 app.delete('/api/usuarios/:email', authenticateJWT, (req, res) => {
-  if (req.user.role !== 'ADMIN') {
-    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito a administradores.' });
+  if (!isSuperAdmin(req.user)) {
+    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
   }
   const target = decodeURIComponent(req.params.email || '').toLowerCase();
   const store = readJsonStore(USERS_FILE, { users: [] });
