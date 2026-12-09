@@ -90,7 +90,7 @@
   </div>
 
   <!-- ======================================================================== -->
-  <!-- TOPBAR CORPORATIVA: BRANDING, SELETOR MULTI-EMPRESA, PERÍODO & DW SQL     -->
+  <!-- TOPBAR CORPORATIVA: BRANDING, SELETOR MULTI-EMPRESA & DW SQL             -->
   <!-- ======================================================================== -->
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -149,7 +149,7 @@
       </div>
     </div>
 
-    <!-- Barra de Navegação entre os 6 Módulos + Seletor de Período -->
+    <!-- Barra de Navegação entre os 6 Módulos -->
     <div class="bg-slate-50/80 border-t border-slate-200/80">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto no-scrollbar py-2 gap-4">
         <nav class="flex items-center gap-1.5" id="mainTabs">
@@ -1167,25 +1167,85 @@
   </div>
 
   <!-- ======================================================================== -->
-  <!-- MODAL: DATAPLACE AI COPILOT                                              -->
+  <!-- MODAL: CONFIGURAÇÃO DE/PARA DRE GERENCIAL                                -->
   <!-- ======================================================================== -->
-  <div id="aiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="dreMappingModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="p-5 bg-blue-950 text-white flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-sparkle text-amber-300 text-xl"></i>
+          <i class="ph-bold ph-git-merge text-amber-300 text-xl"></i>
           <div>
-            <h3 class="text-sm font-bold">Dataplace AI — Copilot Executivo</h3>
-            <p class="text-[11px] text-blue-200">Diagnóstico instantâneo sobre os indicadores da unidade selecionada</p>
+            <h3 class="text-sm font-bold">Mapeamento De/Para — Plano Financeiro × DRE Gerencial</h3>
+            <p class="text-[11px] text-blue-200">Vincule cada conta do plano financeiro à sua linha correspondente na DRE</p>
           </div>
         </div>
-        <button onclick="closeAiModal()" class="text-blue-200 hover:text-white">
+        <button onclick="closeDreMappingModal()" class="text-blue-200 hover:text-white">
           <i class="ph-bold ph-x text-lg"></i>
         </button>
       </div>
-      <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700"></div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
-        <button onclick="closeAiModal()" class="px-4 py-2 rounded-xl bg-blue-950 text-white text-xs font-bold">Entendido</button>
+      <form onsubmit="saveDreMapping(event)" class="p-5 space-y-4 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <input id="dreMappingSearch" type="text" oninput="filterDreMappingRows()" placeholder="Filtrar conta por código ou nome..." class="flex-1 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-900" />
+          <span id="dreMappingCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">0 contas</span>
+        </div>
+        <div id="dreMappingListContainer" class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-80 overflow-y-auto"></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeDreMappingModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
+            <i class="ph-bold ph-floppy-disk"></i>
+            <span>Salvar Mapeamento DRE</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL: GESTÃO DE USUÁRIOS & ROTEAMENTO MULTI-DW                          -->
+  <!-- ======================================================================== -->
+  <div id="usersModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-bold ph-users-three text-amber-300 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold">Gestão de Usuários & Bancos DW (Multi-Tenant)</h3>
+            <p class="text-[11px] text-slate-400">Cadastre usuários e vincule cada login ao seu Data Warehouse SQL Server</p>
+          </div>
+        </div>
+        <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <form onsubmit="saveAppUser(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <input id="usrNameInput" type="text" required placeholder="Nome / Empresa" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
+          <input id="usrEmailInput" type="email" required placeholder="email@empresa.com.br" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
+          <input id="usrPassInput" type="password" placeholder="Senha (mín. 4)" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
+          <input id="usrDwInput" type="text" required placeholder="Banco DW (ex: REGATEC_DW)" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-mono" />
+          <select id="usrRoleInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold">
+            <option value="ADMIN">ADMIN (100%)</option>
+            <option value="MANAGER">MANAGER</option>
+            <option value="SELLER">SELLER</option>
+          </select>
+          <div class="sm:col-span-2 flex gap-1.5">
+            <input id="usrEmpInput" type="text" value="ALL" placeholder="Empresas (ALL ou 1,2)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-white font-mono" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold shrink-0">Salvar</button>
+          </div>
+        </form>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-60 overflow-y-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2 px-3">Usuário</th>
+                <th class="py-2 px-3">Banco DW</th>
+                <th class="py-2 px-3">Perfil</th>
+                <th class="py-2 px-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -2082,6 +2142,13 @@
         const inadimplenciaCalc = totalReceber > 0
           ? +((totalReceberAtraso / totalReceber) * 100).toFixed(1)
           : 0;
+
+        const dreMapped = buildHybridDreRows(vApi, d.financeiro?.dre || []);
+
+        const estItensApi = (d.estoque?.itens || []).map(item => {
+          const saldo = Number(item.EstoqueDisponivel || 0);
+          const cons = Math.max(0.1, Number(item.ConsumoDiario || 1));
+          const lt = Number(item.MenorLeadTimeDias || 10);
           const sug = saldo < cons * (lt + 15) ? Math.max(0, Math.round(cons * (lt + 15) - saldo)) : 0;
           return {
             codigo: String(item.ProductId || ''),
@@ -2512,6 +2579,25 @@
       if (recCardQtd) recCardQtd.innerText = `${finRecAtrasoQtd} título(s)`;
       if (pagCardVal) pagCardVal.innerText = fmtBRL(finPagAtraso);
       if (pagCardQtd) pagCardQtd.innerText = `${finPagAtrasoQtd} título(s)`;
+
+      const maxFlow = Math.max(...data.financeiro.fluxoSemanas.map(w => Math.max(w.entradas, w.saidas + w.compras) * pFactor), 1);
+      document.getElementById('cashFlowChart').innerHTML = data.financeiro.fluxoSemanas.map(w => {
+        const ent = Math.round(w.entradas * pFactor);
+        const sai = Math.round(w.saidas * pFactor);
+        const cmp = Math.round(w.compras * pFactor);
+        const saldoSem = ent - sai - cmp;
+        const hEnt = Math.max(10, Math.round((ent / maxFlow) * 145));
+        const hSai = Math.max(10, Math.round((sai / maxFlow) * 145));
+        const hCmp = Math.max(10, Math.round((cmp / maxFlow) * 145));
+
+        return `
+          <div class="group relative flex-1 flex flex-col items-center justify-end h-full cursor-pointer">
+            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 absolute -top-2 z-30 bg-slate-900 text-white text-[11px] rounded-xl p-2.5 shadow-xl border border-slate-700 w-44">
+              <div class="font-bold text-amber-300 border-b border-slate-700 pb-1 mb-1">${w.semana}</div>
+              <div class="flex justify-between"><span>Entradas:</span><span class="font-bold text-emerald-300">${fmtBRL(ent)}</span></div>
+              <div class="flex justify-between"><span>Saídas Fin.:</span><span class="font-bold text-rose-300">- ${fmtBRL(sai)}</span></div>
+              <div class="flex justify-between"><span>Compras OCs:</span><span class="font-bold text-amber-300">- ${fmtBRL(cmp)}</span></div>
+              <div class="flex justify-between text-[10px] mt-1 pt-1 border-t border-slate-800">
                 <span>Saldo Semana:</span>
                 <span class="font-bold ${saldoSem >= 0 ? 'text-blue-400' : 'text-rose-400'}">${fmtBRL(saldoSem)}</span>
               </div>
@@ -3059,6 +3145,105 @@
       }
 
       let debitosIbsCbs = 0;
+      let creditosCompras = 0;
+      let creditosDespesas = 0;
+      let impostoLiquidoPagar = 0;
+
+      if (regime === 'SIMPLES_DENTRO') {
+        debitosIbsCbs = Math.round(vendasBrutas * (effectiveRate / 100));
+        creditosCompras = 0;
+        creditosDespesas = 0;
+        impostoLiquidoPagar = debitosIbsCbs;
+      } else {
+        debitosIbsCbs = Math.round(vendasBrutas * (effectiveRate / 100));
+        const fatorCredito = creditSharePct / 100;
+        creditosCompras = Math.round(comprasPeriodo * fatorCredito * (effectiveRate / 100));
+        creditosDespesas = Math.round(despesasTributaveis * fatorCredito * 0.65 * (effectiveRate / 100));
+        impostoLiquidoPagar = Math.max(0, debitosIbsCbs - creditosCompras - creditosDespesas);
+      }
+
+      const creditosTotais = creditosCompras + creditosDespesas;
+      const cargaEfetivaSobreReceita = vendasBrutas > 0
+        ? ((impostoLiquidoPagar / vendasBrutas) * 100).toFixed(1).replace('.', ',')
+        : '0,0';
+      const deltaVsAtual = impostoLiquidoPagar - cargaAtualEstimada;
+
+      document.getElementById('rtDebitosValor').innerText = fmtBRL(debitosIbsCbs);
+      document.getElementById('rtDebitosSub').innerText = `Base Vendas: ${fmtBRL(vendasBrutas)} (CBS ${cbsRate.toFixed(2).replace('.', ',')}% + IBS ${ibsRate.toFixed(2).replace('.', ',')}%)`;
+
+      document.getElementById('rtCreditosValor').innerText = `- ${fmtBRL(creditosTotais)}`;
+      document.getElementById('rtCreditosSub').innerText = `Compras (${fmtBRL(comprasPeriodo)}) + Despesas Operacionais`;
+
+      document.getElementById('rtLiquidoPagarValor').innerText = fmtBRL(impostoLiquidoPagar);
+      document.getElementById('rtCargaEfetivaReal').innerText = `Carga efetiva sobre receita: ${cargaEfetivaSobreReceita}%`;
+
+      const deltaEl = document.getElementById('rtDeltaValor');
+      const deltaBadge = document.getElementById('rtDeltaBadge');
+      if (deltaVsAtual <= 0) {
+        deltaEl.innerText = `- ${fmtBRL(Math.abs(deltaVsAtual))}`;
+        deltaEl.className = 'text-2xl font-bold text-emerald-700';
+        deltaBadge.innerText = 'Economia Estimada';
+        deltaBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold';
+      } else {
+        deltaEl.innerText = `+ ${fmtBRL(deltaVsAtual)}`;
+        deltaEl.className = 'text-2xl font-bold text-rose-700';
+        deltaBadge.innerText = 'Aumento de Carga';
+        deltaBadge.className = 'px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold';
+      }
+      document.getElementById('rtSistemaAtualSub').innerText = `Tributos atuais no período: ${fmtBRL(cargaAtualEstimada)}`;
+
+      const memoryBody = document.getElementById('rtMemoryTableBody');
+      if (memoryBody) {
+        memoryBody.innerHTML = `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 font-bold text-slate-900">(+) Débito CBS Federal sobre Vendas</td>
+            <td class="py-2.5 text-right text-slate-700">${fmtBRL(vendasBrutas)}</td>
+            <td class="py-2.5 text-right font-mono text-slate-600">${cbsRate.toFixed(2).replace('.', ',')}%</td>
+            <td class="py-2.5 text-right font-bold text-rose-700">${fmtBRL(Math.round(vendasBrutas * (cbsRate / 100)))}</td>
+          </tr>
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 font-bold text-slate-900">(+) Débito IBS Estadual/Municipal sobre Vendas</td>
+            <td class="py-2.5 text-right text-slate-700">${fmtBRL(vendasBrutas)}</td>
+            <td class="py-2.5 text-right font-mono text-slate-600">${ibsRate.toFixed(2).replace('.', ',')}%</td>
+            <td class="py-2.5 text-right font-bold text-rose-700">${fmtBRL(Math.round(vendasBrutas * (ibsRate / 100)))}</td>
+          </tr>
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 font-bold text-emerald-800">(-) Crédito Pleno IBS/CBS sobre Compras (${creditSharePct.toFixed(0)}% aproveit.)</td>
+            <td class="py-2.5 text-right text-slate-700">${fmtBRL(comprasPeriodo)}</td>
+            <td class="py-2.5 text-right font-mono text-slate-600">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
+            <td class="py-2.5 text-right font-bold text-emerald-700">- ${fmtBRL(creditosCompras)}</td>
+          </tr>
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 font-bold text-emerald-800">(-) Crédito Financeiro sobre Despesas Operacionais (65% elegível)</td>
+            <td class="py-2.5 text-right text-slate-700">${fmtBRL(despesasTributaveis)}</td>
+            <td class="py-2.5 text-right font-mono text-slate-600">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
+            <td class="py-2.5 text-right font-bold text-emerald-700">- ${fmtBRL(creditosDespesas)}</td>
+          </tr>
+          <tr class="bg-blue-50/90 font-bold text-blue-950">
+            <td class="py-3">(=) Saldo Líquido de IBS + CBS a Recolher</td>
+            <td class="py-3 text-right">${fmtBRL(vendasBrutas)}</td>
+            <td class="py-3 text-right font-mono">${cargaEfetivaSobreReceita}%</td>
+            <td class="py-3 text-right text-sm">${fmtBRL(impostoLiquidoPagar)}</td>
+          </tr>
+        `;
+      }
+
+      const insightsEl = document.getElementById('rtInsightsList');
+      if (insightsEl) {
+        const ratioComprasVendas = vendasBrutas > 0 ? Math.round((comprasPeriodo / vendasBrutas) * 100) : 0;
+        insightsEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <strong class="text-slate-900 block mb-0.5">Relação Compras / Vendas no Período: ${ratioComprasVendas}%</strong>
+            <span class="text-slate-600">Quanto maior a parcela de insumos e despesas tributadas, maior é o abatimento via crédito financeiro pleno de IBS/CBS.</span>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
+            <strong class="text-blue-950 block mb-0.5">Composição da Alíquota Efetiva (${effectiveRate.toFixed(2).replace('.', ',')}%):</strong>
+            <span class="text-blue-900">CBS Federal de <strong>${cbsRate.toFixed(2).replace('.', ',')}%</strong> + IBS Subnacional de <strong>${ibsRate.toFixed(2).replace('.', ',')}%</strong> no cenário ${transitionYear}.</span>
+          </div>
+        `;
+      }
+    }
+
     function buildAiCrossAnswer(question) {
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
       const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
@@ -3185,6 +3370,22 @@
     function closeAiModal() {
       document.getElementById('aiModal').classList.add('hidden');
       document.getElementById('aiModal').classList.remove('flex');
+    }
+
+    function openDwModal() {
+      const modal = document.getElementById('dwModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeDwModal() {
+      const modal = document.getElementById('dwModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
     }
 
     function showToast(msg) {
