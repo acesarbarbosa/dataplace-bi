@@ -178,25 +178,6 @@
             <span>Reforma Tributária (IBS/CBS)</span>
           </button>
         </nav>
-
-        <!-- Seletor de Período Flexível (Atalhos + Calendário Data Inicial e Final) -->
-        <div class="flex flex-wrap items-center gap-1.5 bg-white border border-blue-200 rounded-xl px-2.5 py-1.5 shadow-sm shrink-0">
-          <span id="periodStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <i class="ph-bold ph-calendar-blank text-blue-900 text-xs"></i>
-          <select id="periodPresetSelector" onchange="handlePresetChange()" class="bg-transparent text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none cursor-pointer pr-1">
-            <option value="CURRENT_MONTH">Mês Atual</option>
-            <option value="LAST_7_DAYS">Últimos 7 dias</option>
-            <option value="LAST_15_DAYS">Últimos 15 dias</option>
-            <option value="LAST_30_DAYS">Últimos 30 dias</option>
-            <option value="LAST_MONTH">Mês Anterior</option>
-            <option value="CUSTOM">Intervalo Customizado</option>
-          </select>
-          <span class="text-slate-300">|</span>
-          <label for="startDateInput" class="text-[10px] font-bold uppercase text-slate-500">De:</label>
-          <input id="startDateInput" type="date" onchange="handleCustomDateChange()" title="Data Inicial" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-blue-900 cursor-pointer" />
-          <label for="endDateInput" class="text-[10px] font-bold uppercase text-slate-500">Até:</label>
-          <input id="endDateInput" type="date" onchange="handleCustomDateChange()" title="Data Final" class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-blue-900 cursor-pointer" />
-        </div>
       </div>
     </div>
   </header>
@@ -205,6 +186,35 @@
   <!-- CONTEÚDO PRINCIPAL                                                       -->
   <!-- ======================================================================== -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Barra Global de Período (100% visível em qualquer tela) -->
+    <div class="bg-white border border-blue-200/90 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-xs text-slate-600">
+        <span id="periodStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <i class="ph-bold ph-calendar-blank text-blue-950 text-base"></i>
+        <span class="font-bold text-slate-900">Período de Análise:</span>
+        <span id="activePeriodBadge" class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 font-semibold border border-blue-200">Mês Atual</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="periodPresetSelector" onchange="handlePresetChange()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-900 cursor-pointer">
+          <option value="CURRENT_MONTH">Mês Atual</option>
+          <option value="LAST_7_DAYS">Últimos 7 dias</option>
+          <option value="LAST_15_DAYS">Últimos 15 dias</option>
+          <option value="LAST_30_DAYS">Últimos 30 dias</option>
+          <option value="LAST_MONTH">Mês Anterior</option>
+          <option value="CUSTOM">Intervalo Customizado</option>
+        </select>
+
+        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1">
+          <label for="startDateInput" class="text-[11px] font-bold uppercase text-slate-500">De:</label>
+          <input id="startDateInput" type="date" onchange="handleCustomDateChange()" title="Data Inicial" class="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer" />
+          <span class="text-slate-300 mx-0.5">|</span>
+          <label for="endDateInput" class="text-[11px] font-bold uppercase text-slate-500">Até:</label>
+          <input id="endDateInput" type="date" onchange="handleCustomDateChange()" title="Data Final" class="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer" />
+        </div>
+      </div>
+    </div>
 
     <!-- Banner de Escopo RLS (visível para Gerente/Vendedor) -->
     <div id="rlsScopeBanner" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-950">
@@ -2308,8 +2318,12 @@
       const dot = document.getElementById('periodStatusDot');
       if (dot) {
         dot.className = currentPeriodRange.isCurrent
-          ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse'
-          : 'w-2 h-2 rounded-full bg-slate-400';
+          ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse'
+          : 'w-2.5 h-2.5 rounded-full bg-slate-400';
+      }
+      const badge = document.getElementById('activePeriodBadge');
+      if (badge) {
+        badge.innerText = currentPeriodRange.label;
       }
       if (liveApiState.enabled) {
         await fetchAndApplyLiveDashboard();
