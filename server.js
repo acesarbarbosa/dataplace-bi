@@ -501,11 +501,16 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       runSafeQuery('Financeiro', `
         SELECT
           FinancialType,
-          ISNULL(SUM(OpenAmount), 0) AS ValorAberto
+          ISNULL(SUM(OpenAmount), 0) AS ValorAberto,
+          ISNULL(SUM(CASE WHEN CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE) THEN OpenAmount ELSE 0 END), 0) AS ValorAtraso,
+          COUNT(CASE WHEN CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE) THEN 1 END) AS QtdAtraso
         FROM FactFinancialTitle
         WHERE {{ENT_FILTER}}
           AND ISNULL(OpenAmount, 0) > 0
-          AND CAST(DueDate AS DATE) BETWEEN @StartDate AND @EndDate
+          AND (
+            CAST(DueDate AS DATE) BETWEEN @StartDate AND @EndDate
+            OR CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE)
+          )
         GROUP BY FinancialType
       `),
       runSafeQuery('DreContas', `

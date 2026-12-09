@@ -433,12 +433,12 @@
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Contas a Receber (Aberto)</span>
           <div id="finReceberValor" class="text-2xl font-bold text-blue-950 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1">Títulos em carteira no período</p>
+          <p id="finReceberAtrasoSub" class="text-xs font-semibold text-rose-600 mt-1">Em atraso (vencido): R$ 0</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Contas a Pagar + OCs</span>
           <div id="finPagarValor" class="text-2xl font-bold text-rose-700 mt-1">R$ 0</div>
-          <p class="text-xs text-slate-500 mt-1">Compromissos financeiros e suprimentos</p>
+          <p id="finPagarAtrasoSub" class="text-xs font-semibold text-amber-700 mt-1">Pagar vencido: R$ 0</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Saldo Líquido Projetado</span>
@@ -448,7 +448,44 @@
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Índice de Inadimplência</span>
           <div id="finInadimplencia" class="text-2xl font-bold text-amber-700 mt-1">0,0%</div>
-          <p class="text-xs text-slate-500 mt-1">Títulos vencidos acima de 5 dias</p>
+          <p id="finInadimplenciaSub" class="text-xs text-slate-500 mt-1">Títulos vencidos sobre carteira</p>
+        </div>
+      </div>
+
+      <!-- Painel Dedicado: Radar de Títulos em Atraso (Receber vs. Pagar Vencidos) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-rose-50/60 border border-rose-200 rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase">Inadimplência Clientes</span>
+              <span id="finReceberAtrasoQtd" class="text-[11px] font-bold text-rose-700">0 títulos</span>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900">Contas a Receber em Atraso</h3>
+            <p class="text-xs text-slate-600">Parcelas vencidas aguardando cobrança ou baixa</p>
+          </div>
+          <div class="text-right">
+            <div id="finReceberAtrasoCardVal" class="text-xl sm:text-2xl font-bold text-rose-700">R$ 0</div>
+            <button onclick="openAiModalWithPrompt('Cruzar contas a receber em atraso com faturamento e fluxo de caixa')" class="mt-1.5 px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold">
+              Analisar na IA
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">Obrigações Vencidas</span>
+              <span id="finPagarAtrasoQtd" class="text-[11px] font-bold text-amber-800">0 títulos</span>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900">Contas a Pagar em Atraso</h3>
+            <p class="text-xs text-slate-600">Fornecedores e despesas vencidas pendentes de pagamento</p>
+          </div>
+          <div class="text-right">
+            <div id="finPagarAtrasoCardVal" class="text-xl sm:text-2xl font-bold text-amber-800">R$ 0</div>
+            <button onclick="openAiModalWithPrompt('Cruzar contas a pagar em atraso com saldo de caixa e compras')" class="mt-1.5 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold">
+              Analisar na IA
+            </button>
+          </div>
         </div>
       </div>
 
@@ -993,121 +1030,49 @@
   </main>
 
   <!-- ======================================================================== -->
-  <!-- MODAL: GESTÃO DE USUÁRIOS & ROTEAMENTO MULTI-DW                          -->
+  <!-- MODAL: DATAPLACE AI COPILOT INTERATIVO (CRUZAMENTO DE DADOS REAL-TIME)   -->
   <!-- ======================================================================== -->
-  <div id="usersModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+  <div id="aiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="p-5 bg-blue-950 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-users-three text-amber-300 text-xl"></i>
+          <i class="ph-bold ph-sparkle text-amber-300 text-xl"></i>
           <div>
-            <h3 class="text-sm font-bold">Cadastro de Usuários & Roteamento Automático de DW</h3>
-            <p class="text-[11px] text-slate-300">Ao logar com o e-mail cadastrado (ex: <code class="text-emerald-300">bi@regatec.com.br</code>), o BI aponta direto para o DW vinculado</p>
+            <h3 class="text-sm font-bold">Dataplace AI — Copilot Analítico Multi-Módulo</h3>
+            <p class="text-[11px] text-blue-200">Faça perguntas cruzando Vendas, Financeiro, Atrasos, Estoque, Produção e Reforma Tributária</p>
           </div>
         </div>
-        <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
+        <button onclick="closeAiModal()" class="text-blue-200 hover:text-white">
           <i class="ph-bold ph-x text-lg"></i>
         </button>
       </div>
 
-      <div class="p-5 space-y-5 text-xs">
-        <form onsubmit="saveAppUser(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-          <div class="font-bold text-slate-900 flex items-center gap-1.5">
-            <i class="ph-bold ph-user-plus text-blue-900"></i>
-            <span>Adicionar ou Atualizar Usuário / Cliente</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Nome / Empresa</label>
-              <input id="usrNameInput" type="text" required placeholder="Ex: Diretoria Regatec" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">E-mail de Login</label>
-              <input id="usrEmailInput" type="email" required placeholder="bi@regatec.com.br" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Senha de Acesso</label>
-              <input id="usrPassInput" type="password" placeholder="Mín. 4 caracteres" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Banco DW (SQL Server)</label>
-              <input id="usrDwInput" type="text" required placeholder="Ex: REGATEC_DW" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Perfil de Acesso</label>
-              <select id="usrRoleInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold focus:outline-none">
-                <option value="ADMIN">ADMIN (Visão Total)</option>
-                <option value="MANAGER">MANAGER (Gerente Comercial)</option>
-                <option value="SELLER">SELLER (Vendedor)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Empresas Permitidas</label>
-              <input id="usrEmpInput" type="text" value="ALL" placeholder="ALL ou 1,2" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono bg-white focus:outline-none" />
-            </div>
-          </div>
-          <div class="flex justify-end">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
-              <i class="ph-bold ph-floppy-disk"></i>
-              <span>Salvar Usuário & Ambiente</span>
-            </button>
-          </div>
-        </form>
-
-        <div>
-          <div class="font-bold text-slate-800 mb-2">Usuários Cadastrados no Sistema</div>
-          <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th class="py-2 px-3">Usuário / E-mail</th>
-                  <th class="py-2 px-3">Ambiente DW</th>
-                  <th class="py-2 px-3">Perfil</th>
-                  <th class="py-2 px-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================== -->
-  <!-- MODAL: DE/PARA PLANO FINANCEIRO -> DRE GERENCIAL                         -->
-  <!-- ======================================================================== -->
-  <div id="dreMappingModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-git-merge text-amber-300 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">De/Para do Plano Financeiro Dataplace → DRE</h3>
-            <p class="text-[11px] text-slate-300">Receita Bruta, Impostos e CMV vêm do Faturamento; vincule aqui as contas de despesas</p>
-          </div>
-        </div>
-        <button onclick="closeDreMappingModal()" class="text-slate-400 hover:text-white">
-          <i class="ph-bold ph-x text-lg"></i>
+      <!-- Perguntas Rápidas (Chips de Cruzamento) -->
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5 shrink-0">
+        <button type="button" onclick="askAiSuggestion('Cruzar inadimplência e contas em atraso com saldo de caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
+          Inadimplência × Caixa
+        </button>
+        <button type="button" onclick="askAiSuggestion('Qual vendedor tem maior faturamento e melhor margem?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
+          Vendedores × Margem
+        </button>
+        <button type="button" onclick="askAiSuggestion('Cruzar ordens de produção em gargalo com compras e estoque')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
+          Produção MRP × Compras
+        </button>
+        <button type="button" onclick="askAiSuggestion('Impacto líquido da Reforma Tributária cruzando vendas e compras')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
+          Vendas × Compras (IBS/CBS)
         </button>
       </div>
-      <form onsubmit="saveDreMapping(event)" class="p-5 space-y-4 text-xs">
-        <div class="flex items-center justify-between gap-2">
-          <input id="dreMappingSearch" type="text" oninput="filterDreMappingRows()" placeholder="Filtrar conta por código ou nome..." class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-900" />
-          <span id="dreMappingCountBadge" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 font-bold text-slate-700">0 contas</span>
-        </div>
 
-        <div id="dreMappingListContainer" class="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+      <!-- Histórico do Chat Analítico -->
+      <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1"></div>
 
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeDreMappingModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
-            <i class="ph-bold ph-check-circle"></i>
-            <span>Salvar Mapeamento DRE</span>
-          </button>
-        </div>
+      <!-- Campo de Pergunta Livre -->
+      <form onsubmit="handleAiQuestionSubmit(event)" class="p-4 bg-slate-50 border-t border-slate-200 flex items-center gap-2 shrink-0">
+        <input id="aiQuestionInput" type="text" placeholder="Ex: Cruzar faturamento, contas em atraso e compras do período..." class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <i class="ph-bold ph-paper-plane-right"></i>
+          <span>Perguntar</span>
+        </button>
       </form>
     </div>
   </div>
@@ -1284,7 +1249,9 @@
         ]
       },
       financeiro: {
-        receber: 1840000, pagar: 920000, inadimplencia: 3.1,
+        receber: 1840000, receberAtraso: 142500, receberAtrasoQtd: 14,
+        pagar: 920000, pagarAtraso: 48900, pagarAtrasoQtd: 6,
+        inadimplencia: 7.7,
         fluxoSemanas: [
           { semana: 'Semana 1', entradas: 480000, saidas: 240000, compras: 110000 },
           { semana: 'Semana 2', entradas: 430000, saidas: 215000, compras: 145000 },
@@ -2101,20 +2068,20 @@
         }));
 
         const finResumo = (d.financeiro && d.financeiro.resumoAberto) || [];
-        const totalReceber = finResumo
-          .filter(r => /receb/i.test(r.FinancialType || ''))
-          .reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
-        const totalPagar = finResumo
-          .filter(r => /pag/i.test(r.FinancialType || ''))
-          .reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
+        const recRows = finResumo.filter(r => /receb/i.test(r.FinancialType || ''));
+        const pagRows = finResumo.filter(r => /pag/i.test(r.FinancialType || ''));
 
-        const dreRawAccounts = (d.financeiro && d.financeiro.dre) || [];
-        const dreMapped = buildHybridDreRows(vApi, dreRawAccounts);
+        const totalReceber = recRows.reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
+        const totalReceberAtraso = recRows.reduce((acc, r) => acc + Number(r.ValorAtraso || 0), 0);
+        const qtdReceberAtraso = recRows.reduce((acc, r) => acc + Number(r.QtdAtraso || 0), 0);
 
-        const estItensApi = ((d.estoque && d.estoque.itens) || []).map(item => {
-          const saldo = Number(item.EstoqueDisponivel || 0);
-          const cons = Number(item.ConsumoDiario || 0);
-          const lt = Math.round(Number(item.MenorLeadTimeDias || 10));
+        const totalPagar = pagRows.reduce((acc, r) => acc + Number(r.ValorAberto || 0), 0);
+        const totalPagarAtraso = pagRows.reduce((acc, r) => acc + Number(r.ValorAtraso || 0), 0);
+        const qtdPagarAtraso = pagRows.reduce((acc, r) => acc + Number(r.QtdAtraso || 0), 0);
+
+        const inadimplenciaCalc = totalReceber > 0
+          ? +((totalReceberAtraso / totalReceber) * 100).toFixed(1)
+          : 0;
           const sug = saldo < cons * (lt + 15) ? Math.max(0, Math.round(cons * (lt + 15) - saldo)) : 0;
           return {
             codigo: String(item.ProductId || ''),
@@ -2162,8 +2129,12 @@
           },
           financeiro: {
             receber: totalReceber,
+            receberAtraso: totalReceberAtraso,
+            receberAtrasoQtd: qtdReceberAtraso,
             pagar: totalPagar,
-            inadimplencia: 3.2,
+            pagarAtraso: totalPagarAtraso,
+            pagarAtrasoQtd: qtdPagarAtraso,
+            inadimplencia: inadimplenciaCalc,
             fluxoSemanas: [
               { semana: 'Semana 1', entradas: Math.round(totalReceber * 0.28), saidas: Math.round(totalPagar * 0.26), compras: Math.round(comprasAbertoTotal * 0.25) },
               { semana: 'Semana 2', entradas: Math.round(totalReceber * 0.24), saidas: Math.round(totalPagar * 0.25), compras: Math.round(comprasAbertoTotal * 0.30) },
@@ -2515,32 +2486,32 @@
 
       const comprasAbertoVal = data.compras.aberto !== undefined ? data.compras.aberto : data.compras.mes;
       const finRec = Math.round(data.financeiro.receber * pFactor);
+      const finRecAtraso = Math.round((data.financeiro.receberAtraso || 0) * pFactor);
+      const finRecAtrasoQtd = data.financeiro.receberAtrasoQtd || 0;
       const finPag = Math.round((data.financeiro.pagar + comprasAbertoVal) * pFactor);
+      const finPagAtraso = Math.round((data.financeiro.pagarAtraso || 0) * pFactor);
+      const finPagAtrasoQtd = data.financeiro.pagarAtrasoQtd || 0;
       const finSaldo = finRec - finPag;
 
       document.getElementById('finReceberValor').innerText = fmtBRL(finRec);
+      const finRecSub = document.getElementById('finReceberAtrasoSub');
+      if (finRecSub) finRecSub.innerText = `Em atraso (vencido): ${fmtBRL(finRecAtraso)}`;
+
       document.getElementById('finPagarValor').innerText = fmtBRL(finPag);
+      const finPagSub = document.getElementById('finPagarAtrasoSub');
+      if (finPagSub) finPagSub.innerText = `Pagar vencido: ${fmtBRL(finPagAtraso)}`;
+
       document.getElementById('finSaldoValor').innerText = fmtBRL(finSaldo);
       document.getElementById('finInadimplencia').innerText = fmtPct(data.financeiro.inadimplencia);
 
-      const maxFlow = Math.max(...data.financeiro.fluxoSemanas.map(w => Math.max(w.entradas, w.saidas + w.compras)), 1);
-      document.getElementById('cashFlowChart').innerHTML = data.financeiro.fluxoSemanas.map(w => {
-        const ent = Math.round(w.entradas * pFactor);
-        const sai = Math.round(w.saidas * pFactor);
-        const cmp = Math.round(w.compras * pFactor);
-        const saldoSem = ent - (sai + cmp);
-        const hEnt = Math.max(14, Math.round((w.entradas / maxFlow) * 165));
-        const hSai = Math.max(14, Math.round((w.saidas / maxFlow) * 165));
-        const hCmp = Math.max(10, Math.round((w.compras / maxFlow) * 165));
-
-        return `
-          <div class="group relative flex-1 flex flex-col items-center justify-end h-full cursor-pointer">
-            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 absolute -top-2 z-30 bg-slate-900 text-white text-[11px] rounded-xl p-2.5 shadow-xl border border-slate-700 w-48">
-              <div class="font-bold text-amber-300 border-b border-slate-700 pb-1 mb-1">${w.semana}</div>
-              <div class="flex justify-between"><span>Entradas (Receber):</span><span class="font-bold text-blue-300">${fmtBRL(ent)}</span></div>
-              <div class="flex justify-between"><span>Saídas (Pagar):</span><span class="font-bold text-rose-300">${fmtBRL(sai)}</span></div>
-              <div class="flex justify-between"><span>OCs em Aberto:</span><span class="font-bold text-amber-300">${fmtBRL(cmp)}</span></div>
-              <div class="flex justify-between text-[10px] pt-1 mt-1 border-t border-slate-800">
+      const recCardVal = document.getElementById('finReceberAtrasoCardVal');
+      const recCardQtd = document.getElementById('finReceberAtrasoQtd');
+      const pagCardVal = document.getElementById('finPagarAtrasoCardVal');
+      const pagCardQtd = document.getElementById('finPagarAtrasoQtd');
+      if (recCardVal) recCardVal.innerText = fmtBRL(finRecAtraso);
+      if (recCardQtd) recCardQtd.innerText = `${finRecAtrasoQtd} título(s)`;
+      if (pagCardVal) pagCardVal.innerText = fmtBRL(finPagAtraso);
+      if (pagCardQtd) pagCardQtd.innerText = `${finPagAtrasoQtd} título(s)`;
                 <span>Saldo Semana:</span>
                 <span class="font-bold ${saldoSem >= 0 ? 'text-blue-400' : 'text-rose-400'}">${fmtBRL(saldoSem)}</span>
               </div>
@@ -3088,125 +3059,125 @@
       }
 
       let debitosIbsCbs = 0;
-      let creditosCompras = 0;
-      let creditosDespesas = 0;
-      let regimeNote = '';
+    function buildAiCrossAnswer(question) {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
+      const q = (question || '').toLowerCase();
 
-      if (regime === 'SIMPLES_DENTRO') {
-        debitosIbsCbs = Math.round(vendasBrutas * 0.075);
-        creditosCompras = 0;
-        creditosDespesas = 0;
-        regimeNote = 'No Simples por dentro (DAS), você não toma crédito de compras e transfere crédito reduzido aos clientes B2B.';
-      } else {
-        debitosIbsCbs = Math.round(vendasBrutas * (effectiveRate / 100));
-        const baseComprasCred = Math.round(comprasPeriodo * (creditSharePct / 100));
-        const baseDespCred = Math.round(despesasTributaveis * 0.65 * (creditSharePct / 100));
-        creditosCompras = Math.round(baseComprasCred * (effectiveRate / 100));
-        creditosDespesas = Math.round(baseDespCred * (effectiveRate / 100));
-        regimeNote = regime === 'SIMPLES_HIBRIDO'
-          ? 'Modo Híbrido (LC 214): apura IBS/CBS por fora com crédito integral sobre compras e transfere 100% de crédito aos clientes B2B.'
-          : 'Não-cumulatividade plena: todo insumo, mercadoria e despesa operacional tributada gera crédito financeiro direto.';
+      const fat = Math.round(data.vendas.faturado * pFactor);
+      const emit = Math.round(data.vendas.emitidos * pFactor);
+      const aberto = Math.round(data.vendas.aberto * (currentPeriodRange.isCurrent ? 1 : 0.15));
+      const margemPct = data.vendas.margemPct;
+      const margemVal = Math.round(data.vendas.margemValor * pFactor);
+      const rec = Math.round(data.financeiro.receber * pFactor);
+      const recAtraso = Math.round((data.financeiro.receberAtraso || 0) * pFactor);
+      const pag = Math.round(data.financeiro.pagar * pFactor);
+      const pagAtraso = Math.round((data.financeiro.pagarAtraso || 0) * pFactor);
+      const compras = Math.round(data.compras.mes * pFactor);
+      const topSeller = [...(data.vendas.vendedores || [])].sort((a, b) => b.realizado - a.realizado)[0];
+      const topClient = (data.vendas.topClientes || [])[0];
+      const prod = data.producao || demoConsolidated.producao;
+      const opsComFalta = (prod.ordens || []).filter(o => !o.mrpOk);
+
+      if (/atras|inadimpl|vencid|pagar|receber|caixa|fluxo/.test(q)) {
+        const saldoLiquido = rec - (pag + compras);
+        return `
+          <div class="font-bold text-blue-950 mb-1">Cruzamento Financeiro × Caixa × Atrasos (${liveApiState.dwDatabase}):</div>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li><strong>Contas a Receber:</strong> ${fmtBRL(rec)} em aberto, sendo <strong class="text-rose-700">${fmtBRL(recAtraso)} em atraso</strong> (${fmtPct(data.financeiro.inadimplencia)} de inadimplência).</li>
+            <li><strong>Contas a Pagar:</strong> ${fmtBRL(pag)} financeiros + ${fmtBRL(compras)} em compras, sendo <strong class="text-amber-800">${fmtBRL(pagAtraso)} vencidos</strong>.</li>
+            <li><strong>Impacto no Caixa:</strong> Recuperando 50% dos recebíveis atrasados (${fmtBRL(Math.round(recAtraso * 0.5))}), você quita 100% dos títulos a pagar vencidos e eleva o saldo líquido para <strong>${fmtBRL(saldoLiquido + Math.round(recAtraso * 0.5))}</strong>.</li>
+          </ul>
+        `;
       }
 
-      document.getElementById('rtRegimeNote').innerText = regimeNote;
+      if (/vendedor|equipe|meta|cliente|margem|fatur/.test(q)) {
+        return `
+          <div class="font-bold text-blue-950 mb-1">Cruzamento Comercial: Faturamento × Margem × Carteira (${currentPeriodRange.label}):</div>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li><strong>Conversão de Pedidos:</strong> ${fmtBRL(fat)} faturados sobre ${fmtBRL(emit)} emitidos, restando <strong>${fmtBRL(aberto)}</strong> em carteira aberta para faturar.</li>
+            <li><strong>Rentabilidade:</strong> Margem média de <strong>${fmtPct(margemPct)}</strong> (${fmtBRL(margemVal)} líquidos).</li>
+            ${topSeller ? `<li><strong>Destaque Equipe:</strong> <strong>${topSeller.nome}</strong> lidera com ${fmtBRL(Math.round(topSeller.realizado * pFactor))} faturados e margem de ${fmtPct(topSeller.margem)}.</li>` : ''}
+            ${topClient ? `<li><strong>Principal Conta:</strong> <strong>${topClient.cliente}</strong> (${fmtBRL(Math.round(topClient.faturamento * pFactor))} • ${fmtPct(topClient.share)} do faturamento).</li>` : ''}
+          </ul>
+        `;
+      }
 
-      const totalCreditos = creditosCompras + creditosDespesas;
-      const impostoLiquidoReforma = Math.max(0, debitosIbsCbs - totalCreditos);
-      const cargaEfetivaSobreVenda = vendasBrutas > 0 ? ((impostoLiquidoReforma / vendasBrutas) * 100) : 0;
+      if (/produc|mrp|op|estoque|compr|gargalo|semi/.test(q)) {
+        return `
+          <div class="font-bold text-blue-950 mb-1">Cruzamento Industrial: Produção (MRP) × Estoque × Compras:</div>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li><strong>Fila de Produção:</strong> ${prod.opsAtivas} OPs ativas (${fmtPct(prod.ocupacaoPct)} de ocupação de capacidade e OEE de ${fmtPct(prod.oeePct)}).</li>
+            <li><strong>Alertas de Estrutura (BOM):</strong> <strong>${opsComFalta.length} OPs</strong> possuem déficit de semi-acabado ou matéria-prima (${opsComFalta.map(o => `${o.op}: ${o.faltaItem}`).join(' | ') || 'Nenhum'}).</li>
+            <li><strong>Suprimentos:</strong> Volume de compras em ${fmtBRL(compras)} com Lead Time médio de ${data.compras.leadtime} dias — priorize a emissão das OCs dos itens em ruptura (${data.estoque.ruptura} itens).</li>
+          </ul>
+        `;
+      }
 
-      const residuoAntigo = transitionYear === 2033 ? 0 : Math.round(cargaAtualEstimada * (1 - transitionMultiplier));
-      const cargaTotalComparavel = impostoLiquidoReforma + residuoAntigo;
-      const deltaReforma = cargaTotalComparavel - cargaAtualEstimada;
+      if (/reforma|ibs|cbs|imposto|tribut/.test(q)) {
+        const rate = parseFloat(document.getElementById('rtRateSlider')?.value || '29.04');
+        const credPct = parseFloat(document.getElementById('rtCreditShareSlider')?.value || '85') / 100;
+        const deb = Math.round(fat * (rate / 100));
+        const cred = Math.round(compras * credPct * (rate / 100));
+        return `
+          <div class="font-bold text-blue-950 mb-1">Cruzamento Tributário: Vendas × Compras na Reforma (IBS + CBS):</div>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li><strong>Débito nas Vendas (${fmtBRL(fat)}):</strong> ${fmtBRL(deb)} à alíquota configurada de ${rate.toFixed(2).replace('.', ',')}%.</li>
+            <li><strong>Crédito nas Compras (${fmtBRL(compras)}):</strong> -${fmtBRL(cred)} de aproveitamento direto.</li>
+            <li><strong>Saldo Líquido Estimado:</strong> <strong>${fmtBRL(Math.max(0, deb - cred))}</strong> a recolher após compensação débito × crédito.</li>
+          </ul>
+        `;
+      }
 
-      document.getElementById('rtDebitosValor').innerText = fmtBRL(debitosIbsCbs);
-      document.getElementById('rtDebitosSub').innerText = `Base Vendas: ${fmtBRL(vendasBrutas)} (${effectiveRate.toFixed(1).replace('.', ',')}%)`;
-
-      document.getElementById('rtCreditosValor').innerText = `- ${fmtBRL(totalCreditos)}`;
-      document.getElementById('rtCreditosSub').innerText = `Compras: ${fmtBRL(creditosCompras)} + Desp.: ${fmtBRL(creditosDespesas)}`;
-
-      document.getElementById('rtLiquidoPagarValor').innerText = fmtBRL(impostoLiquidoReforma);
-      document.getElementById('rtCargaEfetivaReal').innerText = `Carga líquida real: ${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}% do faturamento`;
-
-      const deltaEl = document.getElementById('rtDeltaValor');
-      const deltaBadge = document.getElementById('rtDeltaBadge');
-      deltaEl.innerText = `${deltaReforma >= 0 ? '+' : '-'} ${fmtBRL(Math.abs(deltaReforma))}`;
-      deltaEl.className = `text-2xl font-bold ${deltaReforma <= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
-      deltaBadge.innerText = deltaReforma <= 0 ? 'Economia Tributária' : 'Aumento de Carga';
-      deltaBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${deltaReforma <= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`;
-      document.getElementById('rtSistemaAtualSub').innerText = `Carga atual estimada: ${fmtBRL(cargaAtualEstimada)}`;
-
-      document.getElementById('rtMemoryTableBody').innerHTML = `
-        <tr class="bg-slate-50 font-bold text-slate-900">
-          <td class="py-2.5 px-2">(+) Débito CBS (Federal) sobre Vendas</td>
-          <td class="py-2.5 px-2 text-right">${fmtBRL(vendasBrutas)}</td>
-          <td class="py-2.5 px-2 text-right font-mono">${cbsRate.toFixed(2).replace('.', ',')}%</td>
-          <td class="py-2.5 px-2 text-right text-rose-700">${fmtBRL(Math.round(vendasBrutas * (cbsRate / 100)))}</td>
-        </tr>
-        <tr class="bg-slate-50 font-bold text-slate-900">
-          <td class="py-2.5 px-2">(+) Débito IBS (Estadual/Municipal) sobre Vendas</td>
-          <td class="py-2.5 px-2 text-right">${fmtBRL(vendasBrutas)}</td>
-          <td class="py-2.5 px-2 text-right font-mono">${ibsRate.toFixed(2).replace('.', ',')}%</td>
-          <td class="py-2.5 px-2 text-right text-rose-700">${fmtBRL(Math.round(vendasBrutas * (ibsRate / 100)))}</td>
-        </tr>
-        <tr>
-          <td class="py-2.5 px-2 text-slate-700">(-) Crédito IBS/CBS sobre Compras de Mercadorias/Insumos (${creditSharePct}%)</td>
-          <td class="py-2.5 px-2 text-right">${fmtBRL(Math.round(comprasPeriodo * (creditSharePct / 100)))}</td>
-          <td class="py-2.5 px-2 text-right font-mono">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
-          <td class="py-2.5 px-2 text-right font-bold text-emerald-700">- ${fmtBRL(creditosCompras)}</td>
-        </tr>
-        <tr>
-          <td class="py-2.5 px-2 text-slate-700">(-) Crédito IBS/CBS sobre Despesas Operacionais Tributáveis</td>
-          <td class="py-2.5 px-2 text-right">${fmtBRL(Math.round(despesasTributaveis * 0.65 * (creditSharePct / 100)))}</td>
-          <td class="py-2.5 px-2 text-right font-mono">${effectiveRate.toFixed(2).replace('.', ',')}%</td>
-          <td class="py-2.5 px-2 text-right font-bold text-emerald-700">- ${fmtBRL(creditosDespesas)}</td>
-        </tr>
-        <tr class="bg-blue-50/90 font-bold text-blue-950 text-sm">
-          <td class="py-3 px-2">(=) Saldo Líquido IBS + CBS a Recolher no Período</td>
-          <td class="py-3 px-2 text-right">—</td>
-          <td class="py-3 px-2 text-right font-mono">${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}%</td>
-          <td class="py-3 px-2 text-right">${fmtBRL(impostoLiquidoReforma)}</td>
-        </tr>
-      `;
-
-      const relacaoComprasVendas = vendasBrutas > 0 ? ((comprasPeriodo / vendasBrutas) * 100).toFixed(1) : '0.0';
-      document.getElementById('rtInsightsList').innerHTML = `
-        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
-          <strong class="block mb-0.5">Relação Compras / Vendas no Período: ${relacaoComprasVendas.replace('.', ',')}%</strong>
-          <span>Quanto maior a participação de compras e despesas com crédito integral, menor é a alíquota líquida efetiva (atualmente projetada em <strong>${cargaEfetivaSobreVenda.toFixed(1).replace('.', ',')}%</strong> sobre o faturamento).</span>
-        </div>
-        <div class="p-3 rounded-xl ${deltaReforma <= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-rose-50 border-rose-200 text-rose-950'}">
-          <strong class="block mb-0.5">${deltaReforma <= 0 ? 'Ganho de Competitividade Tributária' : 'Necessidade de Repasse / Revisão de Precificação'}</strong>
-          <span>Em relação à carga atual estimada (<strong>${fmtBRL(cargaAtualEstimada)}</strong>), o modelo ${transitionYear} representa uma variação líquida de <strong>${deltaReforma >= 0 ? '+' : '-'}${fmtBRL(Math.abs(deltaReforma))}</strong> no resultado operacional.</span>
-        </div>
+      return `
+        <div class="font-bold text-blue-950 mb-1">Síntese Executiva Cruzada (${liveApiState.dwDatabase} • ${currentPeriodRange.label}):</div>
+        <ul class="list-disc pl-4 space-y-1 text-slate-700">
+          <li><strong>Comercial:</strong> Faturamento de <strong>${fmtBRL(fat)}</strong> (margem ${fmtPct(margemPct)}) + <strong>${fmtBRL(aberto)}</strong> em pedidos abertos.</li>
+          <li><strong>Financeiro & Atrasos:</strong> Receber ${fmtBRL(rec)} (<span class="text-rose-700 font-bold">${fmtBRL(recAtraso)} vencidos</span>) vs. Pagar ${fmtBRL(pag)} (<span class="text-amber-800 font-bold">${fmtBRL(pagAtraso)} vencidos</span>).</li>
+          <li><strong>Compras & Produção:</strong> ${fmtBRL(compras)} adquiridos no período e ${opsComFalta.length} OPs aguardando reposição de estrutura MRP.</li>
+        </ul>
       `;
     }
 
-    function openDwModal() {
-      document.getElementById('dwModal').classList.remove('hidden');
-      document.getElementById('dwModal').classList.add('flex');
+    function appendAiBubble(sender, htmlContent) {
+      const container = document.getElementById('aiInsightsContent');
+      if (!container) return;
+      const isUser = sender === 'user';
+      const wrapper = document.createElement('div');
+      wrapper.className = isUser
+        ? 'ml-auto max-w-[85%] p-3 rounded-2xl rounded-br-sm bg-blue-950 text-white font-medium'
+        : 'mr-auto max-w-[95%] p-3.5 rounded-2xl rounded-bl-sm bg-slate-50 border border-slate-200 text-slate-800';
+      wrapper.innerHTML = htmlContent;
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
     }
 
-    function closeDwModal() {
-      document.getElementById('dwModal').classList.add('hidden');
-      document.getElementById('dwModal').classList.remove('flex');
+    function askAiSuggestion(promptText) {
+      appendAiBubble('user', promptText);
+      const answerHtml = buildAiCrossAnswer(promptText);
+      appendAiBubble('ai', answerHtml);
+    }
+
+    function handleAiQuestionSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('aiQuestionInput');
+      const question = (input.value || '').trim();
+      if (!question) return;
+      input.value = '';
+      askAiSuggestion(question);
+    }
+
+    function openAiModalWithPrompt(promptText) {
+      openAiModal();
+      if (promptText) askAiSuggestion(promptText);
     }
 
     function openAiModal() {
-      const data = database[currentCompanyKey] || database.CONSOLIDATED;
-      document.getElementById('aiInsightsContent').innerHTML = `
-        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
-          <strong class="text-blue-950 block mb-1">1. Diagnóstico Comercial (${liveApiState.dwDatabase}):</strong>
-          Faturamento atual em <strong>${fmtBRL(data.vendas.faturado)}</strong> com margem de contribuição de <strong>${fmtPct(data.vendas.margemPct)}</strong> e carteira em aberto de <strong>${fmtBRL(data.vendas.aberto)}</strong>.
-        </div>
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-          <strong class="text-emerald-950 block mb-1">2. Fluxo de Caixa & Split Payment:</strong>
-          O saldo líquido projetado está positivo. Recomenda-se acompanhar a retenção de IBS/CBS no simulador financeiro para proteger o capital de giro.
-        </div>
-        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
-          <strong class="text-amber-950 block mb-1">3. Ação Recomendada Agora:</strong>
-          Priorizar o faturamento dos pedidos em carteira aberta e acionar a reativação dos clientes inativos acima de 90 dias.
-        </div>
-      `;
+      const container = document.getElementById('aiInsightsContent');
+      if (container && container.children.length === 0) {
+        container.innerHTML = '';
+        appendAiBubble('ai', buildAiCrossAnswer('resumo geral'));
+      }
       document.getElementById('aiModal').classList.remove('hidden');
       document.getElementById('aiModal').classList.add('flex');
     }
