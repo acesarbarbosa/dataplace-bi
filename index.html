@@ -822,9 +822,9 @@
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-xs">
             <label class="block text-[10px] uppercase font-bold text-amber-300 mb-1">Cenário / Fase de Transição</label>
             <select id="rtTransitionYear" onchange="renderReformaTributaria()" class="bg-slate-900 text-white font-bold rounded-lg px-2.5 py-1 border border-slate-700 focus:outline-none cursor-pointer">
-              <option value="2033" selected>2033 — Alíquota Cheia (100% IBS + CBS)</option>
+              <option value="2033" selected>2033 — Alíquota Cheia (100% IBS + CBS = 28,20%)</option>
               <option value="2029">2029 — Transição (10% IBS + 100% CBS)</option>
-              <option value="2027">2027 — Início CBS 11,34% (Extinção PIS/COFINS)</option>
+              <option value="2027">2027 — Início CBS 10,50% (Extinção PIS/COFINS)</option>
               <option value="2026">2026 — Alíquota Teste (0,9% CBS + 0,1% IBS)</option>
             </select>
           </div>
@@ -834,21 +834,44 @@
           <div class="md:col-span-5">
             <label class="block font-bold text-slate-300 mb-1.5">CNAE Principal / Enquadramento Setorial (LC 214)</label>
             <select id="rtCnaeProfile" onchange="handleRtCnaeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-400">
-              <option value="INDUSTRIA_GERAL" data-rate="29.04" data-cnae="2511-0/00">2511-0/00 • Indústria & Manufatura Geral (Alíquota Padrão ~29,04%)</option>
-              <option value="COMERCIO_ATACADO" data-rate="29.04" data-cnae="4663-0/00">4663-0/00 • Comércio Atacadista / Distribuição (Padrão ~29,04%)</option>
-              <option value="COMERCIO_VAREJO" data-rate="29.04" data-cnae="4744-0/99">4744-0/99 • Comércio Varejista Geral (Padrão ~29,04%)</option>
-              <option value="SERVICOS_PROF" data-rate="20.33" data-cnae="6201-5/01">6201-5/01 • Serviços Profissionais / TI / Eng. (Redução 30% → ~20,33%)</option>
-              <option value="AGRO_INSUMOS" data-rate="11.62" data-cnae="2013-4/00">2013-4/00 • Agropecuária, Alimentos & Insumos (Redução 60% → ~11,62%)</option>
-              <option value="SAUDE_EDUCACAO" data-rate="11.62" data-cnae="8630-5/03">8630-5/03 • Saúde, Dispositivos Médicos & Educação (Redução 60% → ~11,62%)</option>
-              <option value="TRANSPORTE_CARGAS" data-rate="17.42" data-cnae="4930-2/02">4930-2/02 • Transporte Rodoviário de Cargas (Redução 40% → ~17,42%)</option>
+              <option value="INDUSTRIA_GERAL" data-rate="28.20" data-cnae="2511-0/00">2511-0/00 • Indústria & Manufatura Geral (Alíquota Padrão ~28,20%)</option>
+              <option value="COMERCIO_ATACADO" data-rate="28.20" data-cnae="4663-0/00">4663-0/00 • Comércio Atacadista / Distribuição (Padrão ~28,20%)</option>
+              <option value="COMERCIO_VAREJO" data-rate="28.20" data-cnae="4744-0/99">4744-0/99 • Comércio Varejista Geral (Padrão ~28,20%)</option>
+              <option value="SERVICOS_PROF" data-rate="19.74" data-cnae="6201-5/01">6201-5/01 • Serviços Profissionais / TI / Eng. (Redução 30% → ~19,74%)</option>
+              <option value="AGRO_INSUMOS" data-rate="11.28" data-cnae="2013-4/00">2013-4/00 • Agropecuária, Alimentos & Insumos (Redução 60% → ~11,28%)</option>
+              <option value="SAUDE_EDUCACAO" data-rate="11.28" data-cnae="8630-5/03">8630-5/03 • Saúde, Dispositivos Médicos & Educação (Redução 60% → ~11,28%)</option>
+              <option value="TRANSPORTE_CARGAS" data-rate="16.92" data-cnae="4930-2/02">4930-2/02 • Transporte Rodoviário de Cargas (Redução 40% → ~16,92%)</option>
               <option value="CESTA_BASICA" data-rate="0.0" data-cnae="1091-1/01">1091-1/01 • Cesta Básica Nacional (Alíquota Zero → 0,0%)</option>
             </select>
             <div class="mt-2 flex flex-wrap items-center gap-2">
               <span class="text-[11px] text-slate-400">Ou informe o CNAE exato:</span>
               <input id="rtCustomCnaeCode" type="text" oninput="estimateRateFromCnaeInput()" placeholder="Ex: 6201-5/01" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-mono text-amber-300 w-32 focus:outline-none focus:border-amber-400" />
               <span id="rtCnaeAutoDetectBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                Regra Geral LC 214 (CBS 11,34% + IBS 17,70% = 29,04%)
+                Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)
               </span>
+            </div>
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block font-bold text-slate-300 mb-1.5">Regime Tributário Atual da Empresa</label>
+            <select id="rtTaxRegime" onchange="handleRtRegimeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-400">
+              <option value="LUCRO_REAL">Lucro Real (PIS/COFINS Não-Cumulativo + ICMS/IPI)</option>
+              <option value="LUCRO_PRESUMIDO">Lucro Presumido (PIS/COFINS 3,65% + ICMS/ISS)</option>
+              <option value="SIMPLES_HIBRIDO">Simples Nacional — Opção Híbrida (IBS/CBS por fora p/ Crédito B2B)</option>
+              <option value="SIMPLES_DENTRO">Simples Nacional — Recolhimento Único (DAS por dentro)</option>
+            </select>
+            <p id="rtRegimeNote" class="text-[11px] text-slate-400 mt-1.5">
+              Compara a carga tributária atual apurada no ERP contra o saldo líquido de IBS/CBS.
+            </p>
+          </div>
+
+          <div class="md:col-span-3 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between font-bold text-slate-300 mb-1">
+                <span>Alíquota Efetiva IBS+CBS:</span>
+                <span id="rtEffectiveRateLabel" class="text-amber-300 font-mono text-sm">28,20%</span>
+              </div>
+              <input id="rtRateSlider" type="range" min="0" max="32" step="0.01" value="28.20" oninput="renderReformaTributaria()" class="w-full accent-amber-400 cursor-pointer" />
             </div>
           </div>
 
@@ -990,7 +1013,7 @@
               <span>Substituição de 5 Tributos</span>
             </div>
             <p class="text-slate-600 leading-relaxed">
-              <strong>PIS, COFINS e IPI</strong> dão lugar à <strong>CBS</strong> (Federal, estimada em <strong>11,34%</strong>). Já <strong>ICMS e ISS</strong> são substituídos pelo <strong>IBS</strong> (Estadual/Municipal, ~<strong>17,70%</strong>), totalizando a referência de <strong>29,04%</strong>.
+              <strong>PIS, COFINS e IPI</strong> dão lugar à <strong>CBS</strong> (Federal, aprovada pelo Senado em <strong>10,50%</strong>). Já <strong>ICMS e ISS</strong> são substituídos pelo <strong>IBS</strong> (Estadual/Municipal, ~<strong>17,70%</strong>), totalizando a referência de <strong>28,20%</strong>.
             </p>
           </div>
 
@@ -3018,7 +3041,7 @@
     function handleRtCnaeChange() {
       const sel = document.getElementById('rtCnaeProfile');
       const opt = sel.options[sel.selectedIndex];
-      const rate = parseFloat(opt.dataset.rate || '29.04');
+      const rate = parseFloat(opt.dataset.rate || '28.20');
       const cnae = opt.dataset.cnae || '';
       const badge = document.getElementById('rtCnaeAutoDetectBadge');
       const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
@@ -3031,9 +3054,9 @@
         if (badge) {
           badge.innerText = rate === 0
             ? 'Alíquota Zero (Cesta Básica LC 214)'
-            : rate < 29.04
+            : rate < 28.20
               ? `Redução Setorial LC 214 aplicada (${rate.toFixed(2).replace('.', ',')}%)`
-              : 'Regra Geral LC 214 (CBS 11,34% + IBS 17,70% = 29,04%)';
+              : 'Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)';
         }
       }
       const customCnae = document.getElementById('rtCustomCnaeCode');
@@ -3050,8 +3073,8 @@
       const div2 = parseInt(raw.slice(0, 2), 10);
       const grp4 = raw.slice(0, 4);
       let profile = 'INDUSTRIA_GERAL';
-      let estimatedRate = 29.04;
-      let label = 'Regra Geral LC 214 (29,04%)';
+      let estimatedRate = 28.20;
+      let label = 'Regra Geral Senado/LC 214 (28,20%)';
 
       if (grp4 === '1091' || grp4 === '1061' || grp4 === '1051') {
         profile = 'CESTA_BASICA';
@@ -3059,32 +3082,32 @@
         label = `CNAE ${raw.slice(0, 4)}: Cesta Básica Nacional (Alíquota Zero)`;
       } else if ((div2 >= 1 && div2 <= 3) || div2 === 10 || div2 === 11 || grp4 === '2013') {
         profile = 'AGRO_INSUMOS';
-        estimatedRate = 11.62;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Agro / Alimentos (Redução 60% → 11,62%)`;
+        estimatedRate = 11.28;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Agro / Alimentos (Redução 60% → 11,28%)`;
       } else if (div2 === 85 || (div2 >= 86 && div2 <= 88) || grp4 === '2110' || grp4 === '2121' || grp4 === '3250') {
         profile = 'SAUDE_EDUCACAO';
-        estimatedRate = 11.62;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Saúde / Educação (Redução 60% → 11,62%)`;
+        estimatedRate = 11.28;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Saúde / Educação (Redução 60% → 11,28%)`;
       } else if (div2 >= 49 && div2 <= 51) {
         profile = 'TRANSPORTE_CARGAS';
-        estimatedRate = 17.42;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Transporte (Redução 40% → 17,42%)`;
+        estimatedRate = 16.92;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Transporte (Redução 40% → 16,92%)`;
       } else if ([62, 63, 69, 70, 71, 72, 73, 74, 75].includes(div2)) {
         profile = 'SERVICOS_PROF';
-        estimatedRate = 20.33;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Serviços Profissionais / TI (Redução 30% → 20,33%)`;
+        estimatedRate = 19.74;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Serviços Profissionais / TI (Redução 30% → 19,74%)`;
       } else if (div2 >= 45 && div2 <= 46) {
         profile = 'COMERCIO_ATACADO';
-        estimatedRate = 29.04;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Atacadista (Padrão 29,04%)`;
+        estimatedRate = 28.20;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Atacadista (Padrão 28,20%)`;
       } else if (div2 === 47) {
         profile = 'COMERCIO_VAREJO';
-        estimatedRate = 29.04;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Varejista (Padrão 29,04%)`;
+        estimatedRate = 28.20;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Comércio Varejista (Padrão 28,20%)`;
       } else {
         profile = 'INDUSTRIA_GERAL';
-        estimatedRate = 29.04;
-        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Indústria / Serviços Gerais (Padrão 29,04%)`;
+        estimatedRate = 28.20;
+        label = `Divisão CNAE ${String(div2).padStart(2, '0')}: Indústria / Serviços Gerais (Padrão 28,20%)`;
       }
 
       const sel = document.getElementById('rtCnaeProfile');
@@ -3132,24 +3155,24 @@
 
       const regime = document.getElementById('rtTaxRegime')?.value || 'LUCRO_REAL';
       const transitionYear = parseInt(document.getElementById('rtTransitionYear')?.value || '2033', 10);
-      const baseRate = parseFloat(document.getElementById('rtRateSlider')?.value || '29.04');
+      const baseRate = parseFloat(document.getElementById('rtRateSlider')?.value || '28.20');
       const creditSharePct = parseFloat(document.getElementById('rtCreditShareSlider')?.value || '85');
 
       document.getElementById('rtEffectiveRateLabel').innerText = `${baseRate.toFixed(2).replace('.', ',')}%`;
       document.getElementById('rtCreditShareLabel').innerText = `${creditSharePct.toFixed(0)}%`;
 
       const transitionMultiplier = transitionYear === 2026
-        ? (1.0 / 29.04)
+        ? (1.0 / 28.20)
         : transitionYear === 2027
-          ? (11.34 / 29.04)
+          ? (10.50 / 28.20)
           : transitionYear === 2029
-            ? 0.45
+            ? (12.27 / 28.20)
             : 1.0;
 
       const effectiveRate = +(baseRate * transitionMultiplier).toFixed(2);
       const cbsRate = transitionYear === 2026
         ? 0.90
-        : +(effectiveRate * (11.34 / 29.04)).toFixed(2);
+        : +(effectiveRate * (10.50 / 28.20)).toFixed(2);
       const ibsRate = +(Math.max(0, effectiveRate - cbsRate)).toFixed(2);
 
       const impostosDreAtual = Math.abs(
@@ -3318,7 +3341,7 @@
       }
 
       if (/reforma|ibs|cbs|imposto|tribut/.test(q)) {
-        const rate = parseFloat(document.getElementById('rtRateSlider')?.value || '29.04');
+        const rate = parseFloat(document.getElementById('rtRateSlider')?.value || '28.20');
         const credPct = parseFloat(document.getElementById('rtCreditShareSlider')?.value || '85') / 100;
         const deb = Math.round(fat * (rate / 100));
         const cred = Math.round(compras * credPct * (rate / 100));
