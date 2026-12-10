@@ -252,6 +252,13 @@ app.post('/api/auth/login', (req, res) => {
 
   return res.json({
     sucesso: true,
+    token,
+    dwDatabase,
+    role: found.role || 'ADMIN',
+    nome: found.nome || found.email
+  });
+});
+
 const SUPER_ADMIN_EMAILS = ['cesar.barbosa@gwti.net'];
 
 function isSuperAdmin(user) {

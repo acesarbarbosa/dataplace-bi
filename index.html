@@ -873,29 +873,6 @@
               </div>
               <input id="rtRateSlider" type="range" min="0" max="32" step="0.01" value="28.20" oninput="renderReformaTributaria()" class="w-full accent-amber-400 cursor-pointer" />
             </div>
-          </div>
-
-          <div class="md:col-span-4">
-            <label class="block font-bold text-slate-300 mb-1.5">Regime Tributário Atual da Empresa</label>
-            <select id="rtTaxRegime" onchange="handleRtRegimeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-400">
-              <option value="LUCRO_REAL">Lucro Real (PIS/COFINS Não-Cumulativo + ICMS/IPI)</option>
-              <option value="LUCRO_PRESUMIDO">Lucro Presumido (PIS/COFINS 3,65% + ICMS/ISS)</option>
-              <option value="SIMPLES_HIBRIDO">Simples Nacional — Opção Híbrida (IBS/CBS por fora p/ Crédito B2B)</option>
-              <option value="SIMPLES_DENTRO">Simples Nacional — Recolhimento Único (DAS por dentro)</option>
-            </select>
-            <p id="rtRegimeNote" class="text-[11px] text-slate-400 mt-1.5">
-              Compara a carga tributária atual apurada no ERP contra o saldo líquido de IBS/CBS.
-            </p>
-          </div>
-
-          <div class="md:col-span-3 flex flex-col justify-between">
-            <div>
-              <div class="flex justify-between font-bold text-slate-300 mb-1">
-                <span>Alíquota Efetiva IBS+CBS:</span>
-                <span id="rtEffectiveRateLabel" class="text-amber-300 font-mono text-sm">29,04%</span>
-              </div>
-              <input id="rtRateSlider" type="range" min="0" max="32" step="0.01" value="29.04" oninput="renderReformaTributaria()" class="w-full accent-amber-400 cursor-pointer" />
-            </div>
             <div class="mt-2">
               <div class="flex justify-between font-bold text-slate-300 mb-1">
                 <span>Aproveitamento Crédito Compras:</span>
