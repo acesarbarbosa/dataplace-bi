@@ -75,7 +75,8 @@ function ensureDefaultUsers() {
       passwordHash: defaultPassHash,
       dwDatabase: 'REGATEC_DW',
       role: 'ADMIN',
-      allowedEnterprises: ['ALL']
+      allowedEnterprises: ['ALL'],
+      isIndustry: 'AUTO'
     },
     {
       email: 'cesar.barbosa@dataplace.com.br',
@@ -83,7 +84,8 @@ function ensureDefaultUsers() {
       passwordHash: defaultPassHash,
       dwDatabase: DEFAULT_DW,
       role: 'ADMIN',
-      allowedEnterprises: ['ALL']
+      allowedEnterprises: ['ALL'],
+      isIndustry: 'AUTO'
     },
     {
       email: 'bi@amp.com.br',
@@ -91,7 +93,8 @@ function ensureDefaultUsers() {
       passwordHash: defaultPassHash,
       dwDatabase: 'AMP_DW',
       role: 'ADMIN',
-      allowedEnterprises: ['ALL']
+      allowedEnterprises: ['ALL'],
+      isIndustry: 'YES'
     },
     {
       email: 'bi@regatec.com.br',
@@ -99,7 +102,8 @@ function ensureDefaultUsers() {
       passwordHash: defaultPassHash,
       dwDatabase: 'REGATEC_DW',
       role: 'ADMIN',
-      allowedEnterprises: ['ALL']
+      allowedEnterprises: ['ALL'],
+      isIndustry: 'AUTO'
     }
   ];
 
@@ -244,7 +248,8 @@ app.post('/api/auth/login', (req, res) => {
       nome: found.nome,
       dwDatabase,
       role: found.role || 'ADMIN',
-      allowedEnterprises: found.allowedEnterprises || ['ALL']
+      allowedEnterprises: found.allowedEnterprises || ['ALL'],
+      isIndustry: found.isIndustry || 'AUTO'
     },
     process.env.JWT_SECRET,
     { expiresIn: '12h' }
@@ -255,7 +260,8 @@ app.post('/api/auth/login', (req, res) => {
     token,
     dwDatabase,
     role: found.role || 'ADMIN',
-    nome: found.nome || found.email
+    nome: found.nome || found.email,
+    isIndustry: found.isIndustry || 'AUTO'
   });
 });
 
@@ -276,6 +282,7 @@ app.get('/api/usuarios', authenticateJWT, (req, res) => {
     dwDatabase: u.dwDatabase,
     role: u.role,
     allowedEnterprises: u.allowedEnterprises || ['ALL'],
+    isIndustry: u.isIndustry || 'AUTO',
     source: 'app'
   }));
   res.json({ sucesso: true, usuarios: list });
@@ -285,7 +292,7 @@ app.post('/api/usuarios', authenticateJWT, (req, res) => {
   if (!isSuperAdmin(req.user)) {
     return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
   }
-  const { nome, email, password, dwDatabase, role, allowedEnterprises } = req.body || {};
+  const { nome, email, password, dwDatabase, role, allowedEnterprises, isIndustry } = req.body || {};
   if (!email || !dwDatabase) {
     return res.status(400).json({ sucesso: false, erro: 'E-mail e Banco DW são obrigatórios.' });
   }
@@ -306,6 +313,7 @@ app.post('/api/usuarios', authenticateJWT, (req, res) => {
     store.users[idx].dwDatabase = sanitizeDbName(dwDatabase);
     store.users[idx].role = role || store.users[idx].role;
     store.users[idx].allowedEnterprises = parsedEnterprises;
+    if (isIndustry) store.users[idx].isIndustry = isIndustry;
     if (password && password.length >= 4) {
       store.users[idx].passwordHash = hashPassword(password);
     }
@@ -319,7 +327,8 @@ app.post('/api/usuarios', authenticateJWT, (req, res) => {
       passwordHash: hashPassword(password),
       dwDatabase: sanitizeDbName(dwDatabase),
       role: role || 'ADMIN',
-      allowedEnterprises: parsedEnterprises
+      allowedEnterprises: parsedEnterprises,
+      isIndustry: isIndustry || 'AUTO'
     });
   }
 
@@ -448,7 +457,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resEstoque,
       resCompras,
       resTopFornecedores,
-      resTopItensComprados
+      resTopItensComprados,
+      resIndustryCheck,
+      resUltimoPeriodo
     ] = await Promise.all([
       runSafeQuery('Pedidos', `
         SELECT
@@ -609,16 +620,43 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           AND CAST(po.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY p.Id, p.Name
         ORDER BY VolumeComprado DESC
+      `),
+      runSafeQuery('IndustryCheck', `
+        SELECT
+          (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('FactProductionOrder', 'DimWorkCenter', 'DimProductStructure')) AS QtdTabelasPcp,
+          (SELECT COUNT(*) FROM DimProduct WHERE ProductType IN ('PA', 'SA', 'MP', 'PI')) AS QtdProdutosIndustriais
+      `),
+      runSafeQuery('UltimoPeriodo', `
+        SELECT
+          CONVERT(VARCHAR(10), MIN(CAST(IssueDate AS DATE)), 23) AS PrimeiraData,
+          CONVERT(VARCHAR(10), MAX(CAST(IssueDate AS DATE)), 23) AS UltimaData
+        FROM FactInvoiceOrder
+        WHERE {{ENT_FILTER}}
       `)
     ]);
 
     const fat = resFaturamentoPeriodo[0] || {};
     const ped = resPedidos[0] || {};
     const cmp = resCompras[0] || {};
+    const indInfo = resIndustryCheck[0] || {};
+    const ultPer = resUltimoPeriodo[0] || {};
+
+    // Determina se a empresa é Indústria (configuração manual do usuário ou auto-detecção no DW)
+    const userIndPref = (req.user.isIndustry || 'AUTO').toUpperCase();
+    let isIndustryDetected = false;
+    if (userIndPref === 'YES') {
+      isIndustryDetected = true;
+    } else if (userIndPref === 'NO') {
+      isIndustryDetected = false;
+    } else {
+      isIndustryDetected = Number(indInfo.QtdTabelasPcp || 0) > 0 || Number(indInfo.QtdProdutosIndustriais || 0) > 0;
+    }
 
     return res.json({
       sucesso: true,
       dwDatabase: req.user.dwDatabase,
+      isIndustry: isIndustryDetected,
+      ultimoPeriodoDisponivel: ultPer.UltimaData ? { inicio: ultPer.PrimeiraData, fim: ultPer.UltimaData } : null,
       periodo: { startDate, endDate },
       diagnosticoSql,
       dados: {

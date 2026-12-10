@@ -169,7 +169,7 @@
             <i class="ph-bold ph-package"></i>
             <span>Estoque & Reposição</span>
           </button>
-          <button onclick="switchTab('producao')" data-tab="producao" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
+          <button id="tabBtnProducao" onclick="switchTab('producao')" data-tab="producao" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
             <i class="ph-bold ph-factory text-blue-800"></i>
             <span>Planejamento da Produção</span>
           </button>
@@ -186,6 +186,17 @@
   <!-- CONTEÚDO PRINCIPAL                                                       -->
   <!-- ======================================================================== -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Banner de Aviso quando o período selecionado não tem faturamento no DW -->
+    <div id="emptyPeriodAlertBanner" class="hidden p-3.5 rounded-2xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
+      <div class="flex items-center gap-2">
+        <i class="ph-bold ph-info text-blue-800 text-base"></i>
+        <span id="emptyPeriodAlertText" class="font-semibold">Sem faturamento no período selecionado.</span>
+      </div>
+      <button id="btnJumpToLastDataPeriod" type="button" onclick="jumpToLatestAvailablePeriod()" class="px-3 py-1.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs shadow-sm transition">
+        Ir para Último Mês com Dados
+      </button>
+    </div>
 
     <!-- Barra Global de Período (100% visível em qualquer tela) -->
     <div class="bg-white border border-blue-200/90 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
@@ -1228,7 +1239,12 @@
             <option value="MANAGER">MANAGER</option>
             <option value="SELLER">SELLER</option>
           </select>
-          <div class="sm:col-span-2 flex gap-1.5">
+          <select id="usrIndustryInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold" title="Perfil Operacional (Ativa/Inativa Planejamento da Produção)">
+            <option value="AUTO">Produção PCP: Auto-Detectar DW</option>
+            <option value="YES">Indústria (Com PCP/MRP)</option>
+            <option value="NO">Comércio / Serviços (Sem PCP)</option>
+          </select>
+          <div class="sm:col-span-4 flex gap-1.5">
             <input id="usrEmpInput" type="text" value="ALL" placeholder="Empresas (ALL ou 1,2)" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-white font-mono" />
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold shrink-0">Salvar</button>
           </div>
@@ -1806,7 +1822,9 @@
       dwDatabase: 'AMP_DW',
       token: null,
       userEmail: null,
-      companiesLoaded: false
+      companiesLoaded: false,
+      isIndustry: true,
+      latestAvailableDate: null
     };
 
     const SUPER_ADMIN_EMAILS = ['cesar.barbosa@gwti.net'];
@@ -1814,7 +1832,7 @@
     function updateUsersManagerVisibility() {
       const btn = document.getElementById('btnUsersManager');
       if (!btn) return;
-      const email = (liveApiState.userEmail || '').trim().toLowerCase();
+      const email = String(liveApiState.userEmail || '').trim().toLowerCase();
       if (liveApiState.enabled && SUPER_ADMIN_EMAILS.includes(email)) {
         btn.classList.remove('hidden');
         btn.classList.add('flex');
@@ -1822,6 +1840,36 @@
         btn.classList.add('hidden');
         btn.classList.remove('flex');
       }
+    }
+
+    function applyIndustryTabVisibility() {
+      const btn = document.getElementById('tabBtnProducao');
+      const policy = rolePolicies[currentRoleKey] || rolePolicies.ADMIN;
+      if (!btn) return;
+      if (!policy.canSeeCorporateTabs || !liveApiState.isIndustry) {
+        btn.style.display = 'none';
+        const prodSec = document.getElementById('tab-producao');
+        if (prodSec && !prodSec.classList.contains('hidden')) {
+          switchTab('vendas');
+        }
+      } else {
+        btn.style.display = 'flex';
+      }
+    }
+
+    async function jumpToLatestAvailablePeriod() {
+      if (!liveApiState.latestAvailableDate) return;
+      const [yStr, mStr] = liveApiState.latestAvailableDate.split('-');
+      const y = parseInt(yStr, 10);
+      const m = parseInt(mStr, 10);
+      const startIso = `${yStr}-${mStr}-01`;
+      const lastDay = new Date(y, m, 0).getDate();
+      const endIso = `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`;
+
+      document.getElementById('startDateInput').value = startIso;
+      document.getElementById('endDateInput').value = endIso;
+      document.getElementById('emptyPeriodAlertBanner').classList.add('hidden');
+      await handleCustomDateChange();
     }
 
     const monthShortNames = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -1928,7 +1976,7 @@
       tbody.innerHTML = cachedAppUsers.map(u => `
         <tr class="hover:bg-slate-50">
           <td class="py-2.5 px-3 font-bold text-slate-900">${u.nome}<span class="block text-[11px] font-normal text-slate-500">${u.email}</span></td>
-          <td class="py-2.5 px-3 font-mono font-bold text-blue-900">${u.dwDatabase}</td>
+          <td class="py-2.5 px-3 font-mono font-bold text-blue-900">${u.dwDatabase}<span class="block text-[10px] font-sans font-normal text-slate-500">PCP: ${u.isIndustry === 'YES' ? 'Indústria' : (u.isIndustry === 'NO' ? 'Comércio/Serv.' : 'Auto-Detectar')}</span></td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-700">${u.role}</span></td>
           <td class="py-2.5 px-3 text-right space-x-1.5">
             <button type="button" onclick="editAppUser('${u.email}')" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-[11px]">Editar</button>
@@ -1946,6 +1994,9 @@
       document.getElementById('usrPassInput').value = '';
       document.getElementById('usrDwInput').value = u.dwDatabase || '';
       document.getElementById('usrRoleInput').value = u.role || 'ADMIN';
+      if (document.getElementById('usrIndustryInput')) {
+        document.getElementById('usrIndustryInput').value = u.isIndustry || 'AUTO';
+      }
       document.getElementById('usrEmpInput').value = Array.isArray(u.allowedEnterprises) ? u.allowedEnterprises.join(',') : 'ALL';
     }
 
@@ -1961,6 +2012,7 @@
         password: document.getElementById('usrPassInput').value,
         dwDatabase: document.getElementById('usrDwInput').value.trim(),
         role: document.getElementById('usrRoleInput').value,
+        isIndustry: document.getElementById('usrIndustryInput')?.value || 'AUTO',
         allowedEnterprises: document.getElementById('usrEmpInput').value.trim() || 'ALL'
       };
       try {
@@ -2078,6 +2130,23 @@
         const payload = await resp.json();
         if (!resp.ok || !payload.sucesso || !payload.dados) {
           throw new Error(payload.erro || `HTTP ${resp.status} ao consultar /api/dashboard`);
+        }
+
+        liveApiState.isIndustry = payload.isIndustry !== undefined ? Boolean(payload.isIndustry) : true;
+        applyIndustryTabVisibility();
+
+        const emptyBanner = document.getElementById('emptyPeriodAlertBanner');
+        const ultDisp = payload.ultimoPeriodoDisponivel;
+        const fatCheck = Number(payload.dados?.vendas?.mes || 0);
+        if (emptyBanner) {
+          if (fatCheck === 0 && ultDisp && ultDisp.fim) {
+            liveApiState.latestAvailableDate = ultDisp.fim;
+            document.getElementById('emptyPeriodAlertText').innerHTML =
+              `O banco <strong>${liveApiState.dwDatabase}</strong> não possui faturamento em <strong>${currentPeriodRange.label}</strong> (última movimentação registrada em <strong>${formatIsoToBr(ultDisp.fim)}</strong>).`;
+            emptyBanner.classList.remove('hidden');
+          } else {
+            emptyBanner.classList.add('hidden');
+          }
         }
 
         const d = payload.dados;
@@ -2299,6 +2368,8 @@
 
     function switchToDemoMode() {
       liveApiState.enabled = false;
+      liveApiState.isIndustry = true;
+      applyIndustryTabVisibility();
       currentCompanyKey = 'CONSOLIDATED';
       database.CONSOLIDATED = JSON.parse(JSON.stringify(demoConsolidated));
       const selector = document.getElementById('companySelector');
@@ -2403,7 +2474,9 @@
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const tab = btn.dataset.tab;
-        if (tab !== 'vendas') {
+        if (tab === 'producao') {
+          btn.style.display = (policy.canSeeCorporateTabs && liveApiState.isIndustry) ? 'flex' : 'none';
+        } else if (tab !== 'vendas') {
           btn.style.display = policy.canSeeCorporateTabs ? 'flex' : 'none';
         }
       });
