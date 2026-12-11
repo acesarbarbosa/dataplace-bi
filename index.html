@@ -171,7 +171,7 @@
           </button>
           <button id="tabBtnProducao" onclick="switchTab('producao')" data-tab="producao" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
             <i class="ph-bold ph-factory text-blue-800"></i>
-            <span>Planejamento da Produção</span>
+            <span>PCP</span>
           </button>
           <button onclick="switchTab('reforma')" data-tab="reforma" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition">
             <i class="ph-bold ph-scales text-amber-600"></i>
@@ -680,7 +680,7 @@
     </section>
 
     <!-- ====================================================================== -->
-    <!-- ABA 5: PLANEJAMENTO DA PRODUÇÃO (PCP / MRP & CAPACIDADE FABRIL)        -->
+    <!-- ABA 5: PCP (PLANEJAMENTO E CONTROLE DA PRODUÇÃO / MRP)                 -->
     <!-- ====================================================================== -->
     <section id="tab-producao" class="tab-section hidden space-y-6">
       <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-blue-900/60">
@@ -691,7 +691,7 @@
             </div>
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-base sm:text-lg font-bold tracking-tight">Planejamento & Controle da Produção (PCP / MRP)</h2>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight">PCP — Planejamento & Controle da Produção (MRP / CRP)</h2>
                 <span class="px-2.5 py-0.5 rounded-full bg-blue-400/20 text-blue-200 border border-blue-400/30 text-[10px] font-bold uppercase">
                   MPS • Explosão BOM • CRP
                 </span>
@@ -1050,7 +1050,7 @@
           <i class="ph-bold ph-sparkle text-amber-300 text-xl"></i>
           <div>
             <h3 class="text-sm font-bold">Dataplace AI — Copilot Analítico Multi-Módulo</h3>
-            <p class="text-[11px] text-blue-200">Faça perguntas cruzando Vendas, Financeiro, Atrasos, Estoque, Produção e Reforma Tributária</p>
+            <p class="text-[11px] text-blue-200">Faça perguntas cruzando Vendas, Financeiro, Atrasos, Estoque, PCP e Reforma Tributária</p>
           </div>
         </div>
         <button onclick="closeAiModal()" class="text-blue-200 hover:text-white">
@@ -1067,7 +1067,7 @@
           Vendedores × Margem
         </button>
         <button type="button" onclick="askAiSuggestion('Cruzar ordens de produção em gargalo com compras e estoque')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          Produção MRP × Compras
+          PCP / MRP × Compras
         </button>
         <button type="button" onclick="askAiSuggestion('Impacto líquido da Reforma Tributária cruzando vendas e compras')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
           Vendas × Compras (IBS/CBS)
@@ -1239,8 +1239,8 @@
             <option value="MANAGER">MANAGER</option>
             <option value="SELLER">SELLER</option>
           </select>
-          <select id="usrIndustryInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold" title="Perfil Operacional (Ativa/Inativa Planejamento da Produção)">
-            <option value="AUTO">Produção PCP: Auto-Detectar DW</option>
+          <select id="usrIndustryInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold" title="Perfil Operacional (Ativa/Inativa PCP)">
+            <option value="AUTO">PCP: Auto-Detectar DW</option>
             <option value="YES">Indústria (Com PCP/MRP)</option>
             <option value="NO">Comércio / Serviços (Sem PCP)</option>
           </select>
@@ -3379,9 +3379,9 @@
         `;
       }
 
-      if (/produc|mrp|op|estoque|compr|gargalo|semi/.test(q)) {
+      if (/produc|pcp|mrp|op|estoque|compr|gargalo|semi/.test(q)) {
         return `
-          <div class="font-bold text-blue-950 mb-1">Cruzamento Industrial: Produção (MRP) × Estoque × Compras:</div>
+          <div class="font-bold text-blue-950 mb-1">Cruzamento Industrial: PCP (MRP) × Estoque × Compras:</div>
           <ul class="list-disc pl-4 space-y-1 text-slate-700">
             <li><strong>Fila de Produção:</strong> ${prod.opsAtivas} OPs ativas (${fmtPct(prod.ocupacaoPct)} de ocupação de capacidade e OEE de ${fmtPct(prod.oeePct)}).</li>
             <li><strong>Alertas de Estrutura (BOM):</strong> <strong>${opsComFalta.length} OPs</strong> possuem déficit de semi-acabado ou matéria-prima (${opsComFalta.map(o => `${o.op}: ${o.faltaItem}`).join(' | ') || 'Nenhum'}).</li>
@@ -3410,7 +3410,7 @@
         <ul class="list-disc pl-4 space-y-1 text-slate-700">
           <li><strong>Comercial:</strong> Faturamento de <strong>${fmtBRL(fat)}</strong> (margem ${fmtPct(margemPct)}) + <strong>${fmtBRL(aberto)}</strong> em pedidos abertos.</li>
           <li><strong>Financeiro & Atrasos:</strong> Receber ${fmtBRL(rec)} (<span class="text-rose-700 font-bold">${fmtBRL(recAtraso)} vencidos</span>) vs. Pagar ${fmtBRL(pag)} (<span class="text-amber-800 font-bold">${fmtBRL(pagAtraso)} vencidos</span>).</li>
-          <li><strong>Compras & Produção:</strong> ${fmtBRL(compras)} adquiridos no período e ${opsComFalta.length} OPs aguardando reposição de estrutura MRP.</li>
+          <li><strong>Compras & PCP:</strong> ${fmtBRL(compras)} adquiridos no período e ${opsComFalta.length} OPs aguardando reposição de estrutura MRP.</li>
         </ul>
       `;
     }
