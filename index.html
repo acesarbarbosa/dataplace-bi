@@ -373,7 +373,6 @@
           <span id="rfbResultCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">0 empresas</span>
         </div>
 
-        <!-- Barra de Filtros de Prospecção (CNAE + UF + Capital Social) -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 mb-4 rounded-xl bg-slate-50 border border-slate-200/90 text-xs">
           <div class="sm:col-span-5">
             <label class="block font-bold text-slate-700 mb-1">CNAE Principal (Código ou Atividade)</label>
@@ -463,7 +462,6 @@
         </div>
       </div>
 
-      <!-- Painel Dedicado: Radar de Títulos em Atraso (Receber vs. Pagar Vencidos) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-rose-50/60 border border-rose-200 rounded-2xl p-5 flex items-center justify-between gap-4">
           <div class="space-y-1">
@@ -1058,7 +1056,6 @@
         </button>
       </div>
 
-      <!-- Perguntas Rápidas (Chips de Cruzamento) -->
       <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5 shrink-0">
         <button type="button" onclick="askAiSuggestion('Cruzar inadimplência e contas em atraso com saldo de caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
           Inadimplência × Caixa
@@ -1074,10 +1071,8 @@
         </button>
       </div>
 
-      <!-- Histórico do Chat Analítico -->
       <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1"></div>
 
-      <!-- Campo de Pergunta Livre -->
       <form onsubmit="handleAiQuestionSubmit(event)" class="p-4 bg-slate-50 border-t border-slate-200 flex items-center gap-2 shrink-0">
         <input id="aiQuestionInput" type="text" placeholder="Ex: Cruzar faturamento, contas em atraso e compras do período..." class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
@@ -1275,7 +1270,7 @@
   </div>
 
   <!-- ======================================================================== -->
-  <!-- LÓGICA JAVASCRIPT: CONEXÃO API MULTI-DW, USUÁRIOS, METAS & DRE           -->
+  <!-- LÓGICA JAVASCRIPT COMPLETA                                               -->
   <!-- ======================================================================== -->
   <script>
     const fmtBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val || 0);
@@ -2031,6 +2026,11 @@
         document.getElementById('usrEmpInput').value = 'ALL';
 
         await loadAppUsers();
+        if (payload.email.toLowerCase() === String(liveApiState.userEmail || '').toLowerCase()) {
+          if (payload.isIndustry === 'YES') liveApiState.isIndustry = true;
+          else if (payload.isIndustry === 'NO') liveApiState.isIndustry = false;
+          applyIndustryTabVisibility();
+        }
         showToast(`Usuário ${payload.email} vinculado ao DW ${payload.dwDatabase}!`);
       } catch (err) {
         showToast(err.message);
@@ -2047,11 +2047,1294 @@
         const data = await resp.json();
         if (!resp.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao remover usuário');
         await loadAppUsers();
-        if (payload.email.toLowerCase() === String(liveApiState.userEmail || '').toLowerCase()) {
-          if (payload.isIndustry === 'YES') liveApiState.isIndustry = true;
-          else if (payload.isIndustry === 'NO') liveApiState.isIndustry = false;
+        showToast(`Usuário ${email} removido.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function enterOfflineDemoFromLogin() {
+      liveApiState.enabled = false;
+      liveApiState.token = null;
+      liveApiState.userEmail = null;
+      sessionStorage.removeItem('dp_bi_session');
+      updateUsersManagerVisibility();
+      document.getElementById('loginOverlay').classList.add('hidden');
+      const sel = document.getElementById('companySelector');
+      sel.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (Demo Offline)</option>`;
+      currentCompanyKey = 'CONSOLIDATED';
+      updateDwBadgeUI(false);
+      renderAll();
+      showToast('Modo Demonstração Offline ativado.');
+    }
+
+    function logoutSession() {
+      sessionStorage.removeItem('dp_bi_session');
+      liveApiState.enabled = false;
+      liveApiState.token = null;
+      liveApiState.userEmail = null;
+      liveApiState.companiesLoaded = false;
+      updateUsersManagerVisibility();
+      closeDwModal();
+      const overlay = document.getElementById('loginOverlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function openDwModal() {
+      document.getElementById('dwModal').classList.remove('hidden');
+      document.getElementById('dwModal').classList.add('flex');
+    }
+
+    function closeDwModal() {
+      document.getElementById('dwModal').classList.add('hidden');
+      document.getElementById('dwModal').classList.remove('flex');
+    }
+
+    function updateDwBadgeUI(isOnline, detailText = '') {
+      const dot = document.getElementById('dwStatusDot');
+      const label = document.getElementById('dwBtnLabel');
+      const statusText = document.getElementById('apiConnectionStatusText');
+      const tokenBadge = document.getElementById('apiTokenBadge');
+      const diagBox = document.getElementById('apiDiagnosticDetail');
+
+      if (isOnline) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.innerText = `API: ${liveApiState.dwDatabase} (Online)`;
+        statusText.innerText = `Conectado em ${liveApiState.host} • DW: ${liveApiState.dwDatabase}`;
+        tokenBadge.innerText = 'JWT Ativo (200 OK)';
+        tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        label.innerText = 'Demo Offline';
+        statusText.innerText = detailText || 'Modo demonstração offline ativo.';
+        tokenBadge.innerText = 'Offline / Demo';
+        tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+      }
+
+      if (detailText) {
+        diagBox.innerText = detailText;
+        diagBox.classList.remove('hidden');
+      } else {
+        diagBox.classList.add('hidden');
+      }
+    }
+
+    async function connectAndSyncLiveApi() {
+      if (!liveApiState.token) {
+        closeDwModal();
+        logoutSession();
+        return;
+      }
+      liveApiState.enabled = true;
+      await fetchAndApplyLiveDashboard();
+      renderAll();
+      closeDwModal();
+      showToast(`Dados sincronizados com ${liveApiState.dwDatabase}!`);
+    }
+
+    async function loadLiveCompanies() {
+      if (!liveApiState.token || liveApiState.companiesLoaded) return;
+      try {
+        const resp = await fetch(`${liveApiState.host}/api/empresas`, {
+          headers: { Authorization: `Bearer ${liveApiState.token}` }
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.sucesso && Array.isArray(data.empresas)) {
+          const sel = document.getElementById('companySelector');
+          sel.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (${data.dwDatabase || liveApiState.dwDatabase})</option>` +
+            data.empresas.map(emp => `<option value="${emp.Id}">${emp.Alias || emp.TradeName || emp.Name} - ${emp.Name}</option>`).join('');
+          liveApiState.companiesLoaded = true;
+        }
+      } catch (e) {}
+    }
+
+    async function fetchAndApplyLiveDashboard() {
+      if (!liveApiState.enabled || !liveApiState.token) return false;
+      try {
+        await loadLiveCompanies();
+        const url = `${liveApiState.host}/api/dashboard?enterpriseId=${encodeURIComponent(currentCompanyKey)}&startDate=${encodeURIComponent(currentPeriodRange.startDate)}&endDate=${encodeURIComponent(currentPeriodRange.endDate)}`;
+        const resp = await fetch(url, { headers: { Authorization: `Bearer ${liveApiState.token}` } });
+
+        if (resp.status === 401 || resp.status === 403) {
+          logoutSession();
+          return false;
+        }
+
+        const payload = await resp.json();
+        if (!resp.ok || !payload.sucesso) {
+          throw new Error(payload.erro || `HTTP ${resp.status}`);
+        }
+
+        if (typeof payload.isIndustry === 'boolean') {
+          liveApiState.isIndustry = payload.isIndustry;
           applyIndustryTabVisibility();
         }
-        showToast(`Usuário ${payload.email} vinculado ao DW ${payload.dwDatabase}!`);
+        liveApiState.latestAvailableDate = payload.ultimoPeriodoDisponivel?.fim || null;
+
+        const vApi = payload.dados?.vendas || {};
+        const fApi = payload.dados?.financeiro || {};
+        const eApi = payload.dados?.estoque || {};
+        const cApi = payload.dados?.compras || {};
+
+        const alertBanner = document.getElementById('emptyPeriodAlertBanner');
+        const alertText = document.getElementById('emptyPeriodAlertText');
+        const jumpBtn = document.getElementById('btnJumpToLastDataPeriod');
+        if (Number(vApi.mes || 0) === 0 && liveApiState.latestAvailableDate) {
+          const [ly, lm] = liveApiState.latestAvailableDate.split('-');
+          alertText.innerText = `Não há faturamento registrado no DW ${liveApiState.dwDatabase} entre ${currentPeriodRange.label}. Última movimentação encontrada: ${formatIsoToBr(liveApiState.latestAvailableDate)} (${lm}/${ly}).`;
+          jumpBtn.innerText = `Ir para ${lm}/${ly}`;
+          alertBanner.classList.remove('hidden');
+        } else {
+          alertBanner.classList.add('hidden');
+        }
+
+        const fatBruto = Number(vApi.mes || 0);
+        const margemNominal = Number(vApi.margemNominal || 0);
+        const margemPct = fatBruto > 0 ? +((margemNominal / fatBruto) * 100).toFixed(1) : 0;
+
+        const hist = (vApi.historicoTrimestre || []).map(h => ({
+          mes: `${monthShortNames[h.Mes] || h.Mes}/${String(h.Ano).slice(-2)}`,
+          emitidos: Math.round((h.ValorFaturadoBruto || 0) / 1000),
+          faturados: Math.round((h.ValorFaturadoBruto || 0) / 1000),
+          isTendencia: false
+        }));
+        if (hist.length === 0) {
+          hist.push({ mes: currentPeriodRange.label.slice(0, 10), emitidos: Math.round((vApi.pedidosEmitidosValor || 0) / 1000), faturados: Math.round(fatBruto / 1000), isTendencia: false });
+        }
+
+        const vendedoresMapped = (vApi.vendedores || []).map((s, idx) => {
+          const sFat = Number(s.FaturamentoRealizado || 0);
+          const sMarg = Number(s.MargemNominal || 0);
+          return {
+            id: String(s.SellerId || idx + 1),
+            nome: s.VendedorNome || `Vendedor ${idx + 1}`,
+            meta: Math.round(sFat * 1.15) || 100000,
+            realizado: sFat,
+            emitidos: sFat,
+            emitidosQtd: Number(s.QtdPedidos || 0),
+            faturadoQtd: Number(s.QtdPedidos || 0),
+            aberto: 0,
+            abertoQtd: 0,
+            margem: sFat > 0 ? +((sMarg / sFat) * 100).toFixed(1) : 0
+          };
+        });
+
+        const totalTopCli = (vApi.topClientes || []).reduce((acc, c) => acc + Number(c.Faturamento || 0), 0) || fatBruto || 1;
+        const topClientesMapped = (vApi.topClientes || []).map(c => {
+          const cFat = Number(c.Faturamento || 0);
+          const cMarg = Number(c.MargemNominal || 0);
+          return {
+            cliente: c.ClienteNome || 'Cliente DW',
+            seller: c.VendedorNome || 'Carteira DW',
+            faturamento: cFat,
+            share: +((cFat / totalTopCli) * 100).toFixed(1),
+            margem: cFat > 0 ? +((cMarg / cFat) * 100).toFixed(1) : 0,
+            cresc: 'DW Real'
+          };
+        });
+
+        const inativosMapped = (vApi.inativos || []).map(i => ({
+          cliente: i.RazaoSocial || `Cliente #${i.CustomerId}`,
+          seller: 'Carteira DW',
+          cidade: `${i.Cidade || ''}/${i.UF || ''}`,
+          ultima: `${i.DiasInativo || 90}d atrás`,
+          ticket: 0,
+          dias: i.DiasInativo || 90
+        }));
+
+        let receber = 0, receberAtraso = 0, receberAtrasoQtd = 0;
+        let pagar = 0, pagarAtraso = 0, pagarAtrasoQtd = 0;
+        (fApi.resumoAberto || []).forEach(r => {
+          const tipo = (r.FinancialType || '').toLowerCase();
+          if (tipo.includes('receb')) {
+            receber += Number(r.ValorAberto || 0);
+            receberAtraso += Number(r.ValorAtraso || 0);
+            receberAtrasoQtd += Number(r.QtdAtraso || 0);
+          } else {
+            pagar += Number(r.ValorAberto || 0);
+            pagarAtraso += Number(r.ValorAtraso || 0);
+            pagarAtrasoQtd += Number(r.QtdAtraso || 0);
+          }
+        });
+        const inadimplencia = receber > 0 ? +((receberAtraso / receber) * 100).toFixed(1) : 0;
+
+        const estoqueItensMapped = (eApi.itens || []).map(it => {
+          const saldo = Number(it.EstoqueDisponivel || 0);
+          const cons = Number(it.ConsumoDiario || 1);
+          const lt = Number(it.MenorLeadTimeDias || 7);
+          const sug = Math.max(0, Math.round(cons * (lt + 10) - saldo));
+          return {
+            codigo: `ID-${it.ProductId}`,
+            nome: it.ProdutoNome || `Produto ${it.ProductId}`,
+            saldo,
+            consumo: cons,
+            lt,
+            fornecedor: it.FornecedorMaisRapido || 'Fornecedor DW',
+            sugestao: sug
+          };
+        });
+
+        const fornecedoresMapped = (cApi.fornecedores || []).map(f => ({
+          nome: f.FornecedorNome || `Fornecedor #${f.SupplierId}`,
+          volume: Number(f.VolumeComprado || 0),
+          lt: 7,
+          otif: 95.0
+        }));
+
+        const topItensCompradosMapped = (cApi.topItens || []).map(it => ({
+          codigo: `ID-${it.ProductId}`,
+          nome: it.ProdutoNome || `Item #${it.ProductId}`,
+          qtd: Number(it.QuantidadeComprada || 0),
+          volume: Number(it.VolumeComprado || 0)
+        }));
+
+        const dreHybridRows = buildHybridDreRows(vApi, fApi.dre || []);
+
+        database[currentCompanyKey] = {
+          vendas: {
+            emitidos: Number(vApi.pedidosEmitidosValor || 0),
+            emitidosQtd: Number(vApi.pedidosEmitidosQtd || 0),
+            faturado: fatBruto,
+            faturadoQtd: Number(vApi.pedidos || 0),
+            tendenciaFechamento: fatBruto + Number(vApi.pedidosAbertoValor || 0),
+            metaMes: vendedoresMapped.reduce((s, x) => s + x.meta, 0) || fatBruto,
+            aberto: Number(vApi.pedidosAbertoValor || 0),
+            abertoQtd: Number(vApi.pedidosAbertoQtd || 0),
+            margemPct,
+            margemValor: margemNominal,
+            historico: hist,
+            vendedores: vendedoresMapped,
+            topClientes: topClientesMapped,
+            inativos: inativosMapped,
+            rfbLeads: demoConsolidated.vendas.rfbLeads
+          },
+          financeiro: {
+            receber,
+            receberAtraso,
+            receberAtrasoQtd,
+            pagar,
+            pagarAtraso,
+            pagarAtrasoQtd,
+            inadimplencia,
+            fluxoSemanas: [
+              { semana: 'Semana 1', entradas: Math.round(receber * 0.28), saidas: Math.round(pagar * 0.28), compras: Math.round((cApi.aberto || 0) * 0.25) },
+              { semana: 'Semana 2', entradas: Math.round(receber * 0.25), saidas: Math.round(pagar * 0.25), compras: Math.round((cApi.aberto || 0) * 0.25) },
+              { semana: 'Semana 3', entradas: Math.round(receber * 0.24), saidas: Math.round(pagar * 0.24), compras: Math.round((cApi.aberto || 0) * 0.25) },
+              { semana: 'Semana 4', entradas: Math.round(receber * 0.23), saidas: Math.round(pagar * 0.23), compras: Math.round((cApi.aberto || 0) * 0.25) }
+            ],
+            dre: dreHybridRows
+          },
+          compras: {
+            mes: Number(cApi.mes || 0),
+            aberto: Number(cApi.aberto || 0),
+            leadtime: 7.0,
+            otif: 95.0,
+            fornecedores: fornecedoresMapped,
+            topItens: topItensCompradosMapped
+          },
+          estoque: {
+            valor: estoqueItensMapped.reduce((acc, i) => acc + i.saldo * 120, 0),
+            cobertura: 30,
+            ruptura: estoqueItensMapped.filter(i => i.sugestao > 0).length,
+            itens: estoqueItensMapped
+          },
+          producao: demoConsolidated.producao
+        };
+
+        const resumoStr = payload.resumoBanco
+          ? ` • Histórico DW: ${payload.resumoBanco.totalNotasHistorico} NFs / ${payload.resumoBanco.totalPedidosHistorico} Pedidos`
+          : '';
+        const diagStr = (payload.diagnosticoSql && payload.diagnosticoSql.length > 0)
+          ? `Avisos SQL: ${payload.diagnosticoSql.join(' | ')}`
+          : `DW: ${liveApiState.dwDatabase} | Período: ${currentPeriodRange.label}${resumoStr}`;
+        updateDwBadgeUI(true, diagStr);
+        await syncSellerGoalsFromApi();
+        return true;
       } catch (err) {
-// ... existing code ... -->
+        updateDwBadgeUI(false, `Falha na API: ${err.message}`);
+        return false;
+      }
+    }
+
+    function switchTab(tabName) {
+      const policy = rolePolicies[currentRoleKey];
+      if (!policy.canSeeCorporateTabs && tabName !== 'vendas') {
+        showToast('Acesso restrito ao perfil Diretor / Admin.');
+        return;
+      }
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-950 text-white shadow-sm whitespace-nowrap transition';
+        } else {
+          btn.className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 whitespace-nowrap transition';
+        }
+      });
+    }
+
+    function handleRoleChange() {
+      currentRoleKey = document.getElementById('roleSelector').value;
+      const policy = rolePolicies[currentRoleKey];
+      const banner = document.getElementById('rlsScopeBanner');
+      if (currentRoleKey === 'ADMIN') {
+        banner.classList.add('hidden');
+      } else {
+        banner.classList.remove('hidden');
+        document.getElementById('rlsScopeText').innerText = `Escopo Ativo: ${policy.label}`;
+      }
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isVendas = btn.dataset.tab === 'vendas';
+        btn.style.display = (!policy.canSeeCorporateTabs && !isVendas) ? 'none' : 'flex';
+      });
+      applyIndustryTabVisibility();
+      if (!policy.canSeeCorporateTabs) switchTab('vendas');
+      renderAll();
+    }
+
+    async function handleCompanyChange() {
+      currentCompanyKey = document.getElementById('companySelector').value;
+      if (liveApiState.enabled) await fetchAndApplyLiveDashboard();
+      renderAll();
+    }
+
+    async function handlePresetChange() {
+      const preset = document.getElementById('periodPresetSelector').value;
+      if (preset === 'CUSTOM') {
+        document.getElementById('startDateInput').focus();
+        return;
+      }
+      currentPeriodRange = computePresetDates(preset);
+      document.getElementById('startDateInput').value = currentPeriodRange.startDate;
+      document.getElementById('endDateInput').value = currentPeriodRange.endDate;
+      if (liveApiState.enabled) await fetchAndApplyLiveDashboard();
+      renderAll();
+    }
+
+    async function handleCustomDateChange() {
+      const startIso = document.getElementById('startDateInput').value;
+      const endIso = document.getElementById('endDateInput').value;
+      if (!startIso || !endIso) return;
+      document.getElementById('periodPresetSelector').value = 'CUSTOM';
+      const sDt = new Date(`${startIso}T00:00:00`);
+      const eDt = new Date(`${endIso}T00:00:00`);
+      const daysDiff = Math.max(1, Math.round((eDt - sDt) / (1000 * 60 * 60 * 24)) + 1);
+      currentPeriodRange = {
+        preset: 'CUSTOM',
+        startDate: startIso,
+        endDate: endIso,
+        label: `${formatIsoToBr(startIso)} a ${formatIsoToBr(endIso)}`,
+        isCurrent: false,
+        factor: +(daysDiff / 30).toFixed(2)
+      };
+      if (liveApiState.enabled) await fetchAndApplyLiveDashboard();
+      renderAll();
+    }
+
+    function getScopedVendas(rawVendas) {
+      const policy = rolePolicies[currentRoleKey];
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
+      const savedGoals = getSavedSellerGoals();
+
+      let sellersList = rawVendas.vendedores;
+      if (!policy.allowedSellers.includes('ALL')) {
+        const filtered = rawVendas.vendedores.filter(s => policy.allowedSellers.includes(s.nome));
+        if (filtered.length > 0) sellersList = filtered;
+      }
+
+      const sellers = sellersList.map(s => {
+        const sellerKey = String(s.id || s.nome);
+        const effectiveMeta = savedGoals[sellerKey] !== undefined
+          ? Number(savedGoals[sellerKey])
+          : Math.round(s.meta * pFactor);
+        return {
+          ...s,
+          meta: effectiveMeta,
+          realizado: Math.round(s.realizado * pFactor),
+          emitidos: Math.round(s.emitidos * pFactor),
+          emitidosQtd: Math.max(1, Math.round((s.emitidosQtd || 1) * pFactor)),
+          faturadoQtd: Math.max(1, Math.round((s.faturadoQtd || 1) * pFactor)),
+          aberto: Math.round((s.aberto || 0) * pFactor),
+          abertoQtd: Math.round((s.abertoQtd || 0) * pFactor)
+        };
+      });
+
+      const metaGeralSomaVendedores = sellers.reduce((sum, s) => sum + s.meta, 0);
+
+      if (policy.allowedSellers.includes('ALL')) {
+        return {
+          ...rawVendas,
+          emitidos: Math.round(rawVendas.emitidos * pFactor),
+          emitidosQtd: Math.round(rawVendas.emitidosQtd * pFactor),
+          faturado: Math.round(rawVendas.faturado * pFactor),
+          faturadoQtd: Math.round(rawVendas.faturadoQtd * pFactor),
+          tendenciaFechamento: Math.round(rawVendas.tendenciaFechamento * pFactor),
+          metaMes: metaGeralSomaVendedores > 0 ? metaGeralSomaVendedores : Math.round(rawVendas.metaMes * pFactor),
+          aberto: Math.round(rawVendas.aberto * pFactor),
+          abertoQtd: Math.round(rawVendas.abertoQtd * pFactor),
+          margemValor: Math.round(rawVendas.margemValor * pFactor),
+          vendedores: sellers
+        };
+      }
+
+      const emitidos = sellers.reduce((sum, s) => sum + s.emitidos, 0);
+      const emitidosQtd = sellers.reduce((sum, s) => sum + s.emitidosQtd, 0);
+      const faturado = sellers.reduce((sum, s) => sum + s.realizado, 0);
+      const faturadoQtd = sellers.reduce((sum, s) => sum + s.faturadoQtd, 0);
+      const aberto = sellers.reduce((sum, s) => sum + s.aberto, 0);
+      const abertoQtd = sellers.reduce((sum, s) => sum + s.abertoQtd, 0);
+      const metaMes = metaGeralSomaVendedores;
+      const margemValor = sellers.reduce((sum, s) => sum + (s.realizado * (s.margem / 100)), 0);
+      const margemPct = faturado > 0 ? +((margemValor / faturado) * 100).toFixed(1) : 0;
+
+      return {
+        ...rawVendas,
+        emitidos, emitidosQtd, faturado, faturadoQtd,
+        tendenciaFechamento: faturado + aberto,
+        metaMes, aberto, abertoQtd, margemPct, margemValor,
+        vendedores: sellers,
+        topClientes: rawVendas.topClientes.filter(c => policy.allowedSellers.includes(c.seller)),
+        inativos: rawVendas.inativos.filter(c => policy.allowedSellers.includes(c.seller))
+      };
+    }
+
+    function renderAll() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const v = getScopedVendas(data.vendas);
+
+      document.getElementById('activePeriodBadge').innerText = currentPeriodRange.label;
+      document.getElementById('periodStatusDot').className = currentPeriodRange.isCurrent
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse'
+        : 'w-2.5 h-2.5 rounded-full bg-slate-400';
+
+      document.getElementById('kpiPedidosEmitidosValor').innerText = fmtBRL(v.emitidos);
+      document.getElementById('kpiPedidosEmitidosQtd').innerText = `${v.emitidosQtd} pedidos no período`;
+      document.getElementById('kpiFaturamentoValor').innerText = fmtBRL(v.faturado);
+      document.getElementById('kpiFaturamentoQtd').innerText = `${v.faturadoQtd} faturados`;
+      document.getElementById('kpiTendenciaFechamento').innerText = `Tendência: ${fmtBRL(v.tendenciaFechamento)}`;
+      document.getElementById('kpiCarteiraAbertoValor').innerText = fmtBRL(v.aberto);
+      document.getElementById('kpiCarteiraAbertoQtd').innerText = `${v.abertoQtd} pedidos pendentes`;
+      document.getElementById('kpiMargemPct').innerText = fmtPct(v.margemPct);
+      document.getElementById('kpiMargemValor').innerText = `${fmtBRL(v.margemValor)} líquidos`;
+
+      const chartEl = document.getElementById('salesTrendChart');
+      const labelsEl = document.getElementById('salesTrendLabels');
+      const maxVal = Math.max(...v.historico.map(h => Math.max(h.emitidos, h.faturados)), 1);
+      chartEl.innerHTML = v.historico.map(item => {
+        const hEm = Math.max(6, Math.round((item.emitidos / maxVal) * 180));
+        const hFat = Math.max(6, Math.round((item.faturados / maxVal) * 180));
+        const barColor = item.isTendencia ? 'bg-emerald-500 border-2 border-dashed border-emerald-700' : 'bg-blue-950';
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end h-full">
+            <div class="w-full flex items-end justify-center gap-1.5 h-full">
+              <div class="w-5 sm:w-6 bg-slate-200 rounded-t-md relative bar-animate" style="height: ${hEm}px;">
+                <span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-slate-400">${item.emitidos}k</span>
+              </div>
+              <div class="w-5 sm:w-6 ${barColor} rounded-t-md relative bar-animate" style="height: ${hFat}px;">
+                <span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-slate-800">${item.faturados}k</span>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      labelsEl.innerHTML = v.historico.map(i => `<span class="flex-1 text-center ${i.isTendencia ? 'text-emerald-700 font-bold' : ''}">${i.mes}</span>`).join('');
+
+      const pctTeam = v.metaMes > 0 ? ((v.faturado / v.metaMes) * 100).toFixed(1).replace('.', ',') : '0,0';
+      document.getElementById('teamAchievementBadge').innerText = `${pctTeam}% de ${fmtBRL(v.metaMes)}`;
+      document.getElementById('sellersListContainer').innerHTML = v.vendedores.length === 0
+        ? `<p class="text-xs text-slate-400 text-center py-6">Nenhum faturamento por vendedor encontrado neste período.</p>`
+        : v.vendedores.map(s => {
+            const pct = s.meta > 0 ? Math.min(100, Math.round((s.realizado / s.meta) * 100)) : 100;
+            const realPct = s.meta > 0 ? ((s.realizado / s.meta) * 100).toFixed(1).replace('.', ',') : '100,0';
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="font-bold text-slate-900">${s.nome}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">Mg ${fmtPct(s.margem)}</span>
+                    <span class="font-bold text-blue-950">${realPct}%</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-blue-950 rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-500">
+                  <span>Faturado: <strong class="text-slate-800">${fmtBRL(s.realizado)}</strong></span>
+                  <span>Meta: ${fmtBRL(s.meta)}</span>
+                </div>
+              </div>`;
+          }).join('');
+
+      document.getElementById('topClientsBody').innerHTML = v.topClientes.length === 0
+        ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">Sem registros no período.</td></tr>`
+        : v.topClientes.map(c => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 font-bold text-slate-900">${c.cliente}<span class="block text-[10px] font-normal text-slate-400">${c.seller}</span></td>
+              <td class="py-2.5 text-right font-bold text-blue-950">${fmtBRL(c.faturamento)}</td>
+              <td class="py-2.5 text-right text-slate-600">${fmtPct(c.share)}</td>
+              <td class="py-2.5 text-right font-semibold text-emerald-700">${fmtPct(c.margem)}</td>
+            </tr>`).join('');
+
+      document.getElementById('inactiveClientsBody').innerHTML = v.inativos.length === 0
+        ? `<tr><td colspan="3" class="py-6 text-center text-slate-400">Nenhum cliente inativo acima de 90 dias.</td></tr>`
+        : v.inativos.map(i => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 font-bold text-slate-900">${i.cliente}<span class="block text-[10px] font-normal text-slate-400">${i.cidade}</span></td>
+              <td class="py-2.5 text-right text-rose-600 font-bold">${i.ultima}</td>
+              <td class="py-2.5 text-right">
+                <button onclick="showToast('Campanha de reativação enviada para ${i.cliente}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-[11px]">Reativar</button>
+              </td>
+            </tr>`).join('');
+
+      renderRfbProspects();
+
+      const fin = data.financeiro;
+      document.getElementById('finReceberValor').innerText = fmtBRL(fin.receber);
+      document.getElementById('finReceberAtrasoSub').innerText = `Em atraso (vencido): ${fmtBRL(fin.receberAtraso || 0)}`;
+      document.getElementById('finPagarValor').innerText = fmtBRL(fin.pagar);
+      document.getElementById('finPagarAtrasoSub').innerText = `Pagar vencido: ${fmtBRL(fin.pagarAtraso || 0)}`;
+      document.getElementById('finSaldoValor').innerText = fmtBRL(fin.receber - fin.pagar);
+      document.getElementById('finInadimplencia').innerText = fmtPct(fin.inadimplencia);
+      document.getElementById('finInadimplenciaSub').innerText = `${fin.receberAtrasoQtd || 0} títulos vencidos sobre carteira`;
+
+      document.getElementById('finReceberAtrasoCardVal').innerText = fmtBRL(fin.receberAtraso || 0);
+      document.getElementById('finReceberAtrasoQtd').innerText = `${fin.receberAtrasoQtd || 0} títulos vencidos`;
+      document.getElementById('finPagarAtrasoCardVal').innerText = fmtBRL(fin.pagarAtraso || 0);
+      document.getElementById('finPagarAtrasoQtd').innerText = `${fin.pagarAtrasoQtd || 0} títulos vencidos`;
+
+      const cfMax = Math.max(...fin.fluxoSemanas.map(w => Math.max(w.entradas, w.saidas + w.compras)), 1);
+      document.getElementById('cashFlowChart').innerHTML = fin.fluxoSemanas.map(w => {
+        const hIn = Math.max(6, Math.round((w.entradas / cfMax) * 140));
+        const hOut = Math.max(4, Math.round((w.saidas / cfMax) * 140));
+        const hOc = Math.max(4, Math.round((w.compras / cfMax) * 140));
+        return `
+          <div class="flex-1 flex items-end justify-center gap-1 h-full">
+            <div class="w-4 bg-blue-600 rounded-t" style="height:${hIn}px" title="Receber: ${fmtBRL(w.entradas)}"></div>
+            <div class="w-4 bg-rose-500 rounded-t" style="height:${hOut}px" title="Pagar: ${fmtBRL(w.saidas)}"></div>
+            <div class="w-4 bg-amber-400 rounded-t" style="height:${hOc}px" title="OCs: ${fmtBRL(w.compras)}"></div>
+          </div>`;
+      }).join('');
+      updateSplitPayment();
+
+      const recBruta = Math.abs(fin.dre[0]?.valor || 1);
+      document.getElementById('dreTableBody').innerHTML = fin.dre.map(row => {
+        const av = ((Math.abs(row.valor) / recBruta) * 100).toFixed(1).replace('.', ',');
+        const cls = row.tipo === 'total' ? 'bg-blue-950 text-white font-bold' : (row.tipo === 'subtotal' ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-700');
+        const pendenteBadge = row.pendente
+          ? `<button type="button" onclick="openDreMappingModal()" class="ml-2 px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold hover:bg-amber-200">Vincular contas</button>`
+          : '';
+        return `
+          <tr class="${cls}">
+            <td class="py-2.5 px-2">${row.rubrica}${pendenteBadge}</td>
+            <td class="py-2.5 px-2 text-right font-mono">${fmtBRL(row.valor)}</td>
+            <td class="py-2.5 px-2 text-right font-mono">${av}%</td>
+          </tr>`;
+      }).join('');
+
+      const comp = data.compras;
+      document.getElementById('compVolumeMes').innerText = fmtBRL(comp.mes);
+      document.getElementById('compAbertoResumo').innerText = `Em aberto (pendente): ${fmtBRL(comp.aberto || 0)}`;
+      document.getElementById('compLeadTime').innerText = `${String(comp.leadtime).replace('.', ',')} dias`;
+      document.getElementById('compOtif').innerText = fmtPct(comp.otif);
+      document.getElementById('suppliersTableBody').innerHTML = comp.fornecedores.length === 0
+        ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">Nenhuma ordem de compra no período.</td></tr>`
+        : comp.fornecedores.map(f => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 font-bold text-slate-900">${f.nome}</td>
+              <td class="py-2.5 text-right font-bold text-blue-950">${fmtBRL(f.volume)}</td>
+              <td class="py-2.5 text-right text-slate-600">${f.lt} dias</td>
+              <td class="py-2.5 text-right font-bold text-emerald-700">${fmtPct(f.otif)}</td>
+            </tr>`).join('');
+
+      const topItensList = comp.topItens || [];
+      const totalCompradoItens = topItensList.reduce((acc, it) => acc + Number(it.volume || 0), 0) || Number(comp.mes || 1);
+      document.getElementById('topPurchasedItemsBody').innerHTML = topItensList.length === 0
+        ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">Nenhum item comprado no período.</td></tr>`
+        : topItensList.map(it => {
+            const shareItem = totalCompradoItens > 0 ? ((it.volume / totalCompradoItens) * 100).toFixed(1).replace('.', ',') : '0,0';
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 font-bold text-slate-900">${it.nome}<span class="block text-[10px] font-mono font-normal text-slate-400">${it.codigo}</span></td>
+                <td class="py-2.5 text-right font-mono text-slate-700">${Number(it.qtd || 0).toLocaleString('pt-BR')}</td>
+                <td class="py-2.5 text-right font-bold text-blue-950">${fmtBRL(it.volume)}</td>
+                <td class="py-2.5 text-right font-semibold text-emerald-700">${shareItem}%</td>
+              </tr>`;
+          }).join('');
+
+      const est = data.estoque;
+      document.getElementById('estValorTotal').innerText = fmtBRL(est.valor);
+      document.getElementById('estCoberturaDias').innerText = `${est.cobertura} dias`;
+      document.getElementById('estItensRuptura').innerText = `${est.ruptura} itens`;
+      document.getElementById('stockTableBody').innerHTML = est.itens.length === 0
+        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">Sem itens de estoque encontrados.</td></tr>`
+        : est.itens.map(item => {
+            const cob = item.consumo > 0 ? Math.round(item.saldo / item.consumo) : 99;
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 font-bold text-slate-900">${item.nome}<span class="block text-[10px] font-normal text-slate-400">${item.codigo}</span></td>
+                <td class="py-2.5 text-right font-mono">${item.saldo}</td>
+                <td class="py-2.5 text-right font-mono text-slate-500">${item.consumo}/d</td>
+                <td class="py-2.5 text-right font-bold ${cob < 12 ? 'text-rose-600' : 'text-emerald-700'}">${cob}d</td>
+                <td class="py-2.5 text-slate-600">${item.fornecedor} (${item.lt}d)</td>
+                <td class="py-2.5 text-right font-bold text-blue-950">${item.sugestao > 0 ? `${item.sugestao} un` : 'OK'}</td>
+                <td class="py-2.5 text-right">
+                  ${item.sugestao > 0 ? `<button onclick="showToast('Solicitação de compra gerada: ${item.sugestao}x ${item.nome}')" class="px-2.5 py-1 rounded-lg bg-blue-950 text-white font-bold text-[11px]">Gerar OC</button>` : '<span class="text-slate-400">—</span>'}
+                </td>
+              </tr>`;
+          }).join('');
+
+      renderProducaoTab();
+      renderReformaTributaria();
+    }
+
+    let expandedPcpOrder = null;
+
+    function togglePcpBom(opCode) {
+      expandedPcpOrder = expandedPcpOrder === opCode ? null : opCode;
+      renderProducaoTab();
+    }
+
+    function renderProducaoTab() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const pcp = data.producao || demoConsolidated.producao;
+      const scenario = document.getElementById('pcpScenarioSelector')?.value || 'BOTH';
+      const horizonDays = Number(document.getElementById('pcpHorizonSelector')?.value || 15);
+      const hFactor = horizonDays / 15;
+
+      const filteredOrders = pcp.ordens.filter(o => scenario === 'BOTH' || o.tipo === scenario);
+      const mtoCount = pcp.ordens.filter(o => o.tipo === 'MTO').length;
+      const mtsCount = pcp.ordens.filter(o => o.tipo === 'MTS').length;
+
+      const scenarioLabelMap = {
+        BOTH: `Calculando MRP para <strong>Pedidos Confirmados (MTO: ${mtoCount} OPs)</strong> + <strong>Produção para Estoque (MTS: ${mtsCount} OPs)</strong>`,
+        MTO: `Calculando MRP exclusivamente sobre <strong>Pedidos de Venda Confirmados (MTO: ${mtoCount} OPs)</strong>`,
+        MTS: `Calculando MRP exclusivamente sobre <strong>Reposição de Estoque Mínimo / Ponto de Pedido (MTS: ${mtsCount} OPs)</strong>`
+      };
+      const summaryBox = document.getElementById('pcpScenarioSummaryBox');
+      if (summaryBox) {
+        summaryBox.innerHTML = `
+          <span>${scenarioLabelMap[scenario]}</span>
+          <span class="text-amber-300 font-semibold">Clique em uma OP para explodir Semi-Acabados (OP Filha) e Matéria-Prima</span>
+        `;
+      }
+
+      const scenarioScale = scenario === 'BOTH' ? 1.0 : (scenario === 'MTO' ? 0.65 : 0.35);
+      const opsCount = Math.max(1, Math.round(filteredOrders.length * hFactor));
+      const opsAtraso = filteredOrders.filter(o => !o.mrpOk).length;
+      const horasProg = Math.round(pcp.horasProg * hFactor * scenarioScale);
+      const horasDisp = Math.round(pcp.horasDisp * hFactor);
+      const ocupacao = horasDisp > 0 ? +((horasProg / horasDisp) * 100).toFixed(1) : 0;
+
+      document.getElementById('pcpOpsAtivasValor').innerText = `${opsCount} OPs`;
+      document.getElementById('pcpOpsAtrasadasSub').innerText = `${opsAtraso} com déficit de material (MRP)`;
+      document.getElementById('pcpCapacidadePct').innerText = fmtPct(ocupacao);
+      document.getElementById('pcpHorasSub').innerText = `${horasProg.toLocaleString('pt-BR')}h prog. / ${horasDisp.toLocaleString('pt-BR')}h disp.`;
+      document.getElementById('pcpOeePct').innerText = fmtPct(pcp.oeePct);
+      document.getElementById('pcpGargalosQtd').innerText = `${opsAtraso} OPs críticas`;
+
+      const wcContainer = document.getElementById('pcpWorkCentersContainer');
+      if (wcContainer) {
+        wcContainer.innerHTML = pcp.centrosTrabalho.map(wc => {
+          const p = Math.round(wc.prog * hFactor * scenarioScale);
+          const c = Math.round(wc.cap * hFactor);
+          const pct = c > 0 ? Math.min(100, Math.round((p / c) * 100)) : 0;
+          const barColor = pct >= 90 ? 'bg-rose-600' : (pct >= 75 ? 'bg-blue-950' : 'bg-emerald-600');
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-bold text-slate-900">${wc.nome}</span>
+                <span class="font-bold text-blue-950">${pct}%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full bar-animate" style="width: ${pct}%"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>Carga: <strong>${p}h</strong> / ${c}h</span>
+                <span>Eficiência OEE: <strong class="text-emerald-700">${fmtPct(wc.eficiencia)}</strong></span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const tbody = document.getElementById('pcpOrdersTableBody');
+      if (tbody) {
+        tbody.innerHTML = filteredOrders.map(o => {
+          const isExpanded = expandedPcpOrder === o.op;
+          const tipoBadge = o.tipo === 'MTO'
+            ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-950 font-bold text-[10px]">MTO • Pedido</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 font-bold text-[10px]">MTS • Estoque</span>`;
+
+          const statusBadge = o.mrpOk
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">MRP OK</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10px]">Déficit BOM</span>`;
+
+          const actionBtn = o.mrpOk
+            ? `<button onclick="showToast('OP ${o.op} liberada para apontamento fabril!')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">Liberar OP</button>`
+            : `<button onclick="showToast('OP Filha (Semi-Acabado) e RC de Matéria-Prima geradas para ${o.op}!')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]">Gerar OP Filha / RC</button>`;
+
+          const bomRowsHtml = (o.bom || []).map(item => {
+            const deficit = Math.max(0, item.nec - item.saldo);
+            const isSemi = item.classe === 'SEMI_ACABADO';
+            const classeBadge = isSemi
+              ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold text-[10px]">Semi-Acabado (Fabricar)</span>`
+              : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">Matéria-Prima (Comprar)</span>`;
+            const statusCol = deficit > 0
+              ? `<span class="font-bold text-rose-700">Faltam ${deficit} ${item.unidade} → ${isSemi ? 'Abrir OP Filha' : 'Gerar Compra'}</span>`
+              : `<span class="font-semibold text-emerald-700">Saldo atendido (${item.saldo} ${item.unidade})</span>`;
+
+            return `
+              <tr class="bg-slate-50/90 text-[11px] border-t border-slate-200/70">
+                <td class="py-2 pl-6 pr-2">
+                  <span class="font-mono font-bold text-slate-700">${item.codigo}</span> • <span class="font-semibold text-slate-900">${item.nome}</span>
+                </td>
+                <td class="py-2 px-2">${classeBadge}</td>
+                <td class="py-2 px-2 text-right font-mono">Nec: <strong>${item.nec}</strong> | Saldo: ${item.saldo} ${item.unidade}</td>
+                <td class="py-2 px-2">${statusCol}</td>
+                <td class="py-2 pr-3 text-right text-slate-500">${item.origem}</td>
+              </tr>`;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-slate-50 cursor-pointer" onclick="togglePcpBom('${o.op}')">
+              <td class="py-2.5">
+                <div class="flex items-center gap-1.5">
+                  <i class="ph-bold ${isExpanded ? 'ph-caret-down text-blue-950' : 'ph-caret-right text-slate-400'}"></i>
+                  <span class="font-bold text-slate-900">${o.op}</span>
+                  ${tipoBadge}
+                </div>
+                <span class="block pl-4 text-[11px] font-semibold text-slate-700">${o.produto}</span>
+                <span class="block pl-4 text-[10px] text-slate-400">${o.cliente}</span>
+              </td>
+              <td class="py-2.5 text-right font-mono font-bold">${o.qtd}</td>
+              <td class="py-2.5 text-slate-600">${o.centro}</td>
+              <td class="py-2.5 text-slate-600">${o.entrega}</td>
+              <td class="py-2.5 text-center">${statusBadge}</td>
+              <td class="py-2.5 text-right" onclick="event.stopPropagation()">${actionBtn}</td>
+            </tr>
+            ${isExpanded ? `
+              <tr>
+                <td colspan="6" class="p-0">
+                  <table class="w-full text-left border-collapse bg-slate-50 border-y border-blue-200">
+                    <thead>
+                      <tr class="text-[10px] uppercase font-bold text-blue-950 bg-blue-50/70">
+                        <th class="py-1.5 pl-6">Componente da Estrutura (BOM)</th>
+                        <th class="py-1.5 px-2">Classificação MRP</th>
+                        <th class="py-1.5 px-2 text-right">Necessidade × Estoque</th>
+                        <th class="py-1.5 px-2">Ação Sugerida</th>
+                        <th class="py-1.5 pr-3 text-right">Roteiro / Fornecedor</th>
+                      </tr>
+                    </thead>
+                    <tbody>${bomRowsHtml}</tbody>
+                  </table>
+                </td>
+              </tr>` : ''}`;
+        }).join('');
+      }
+    }
+
+    function renderRfbProspects() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const allLeads = data.vendas.rfbLeads || demoConsolidated.vendas.rfbLeads;
+
+      const cnaeQuery = (document.getElementById('rfbCnaeFilter')?.value || '').trim().toLowerCase();
+      const ufQuery = document.getElementById('rfbUfFilter')?.value || 'ALL';
+      const minCapital = Number(document.getElementById('rfbCapitalFilter')?.value || 0);
+
+      const filtered = allLeads.filter(lead => {
+        const matchCnae = !cnaeQuery || lead.cnae.toLowerCase().includes(cnaeQuery) || lead.razao.toLowerCase().includes(cnaeQuery);
+        const matchUf = ufQuery === 'ALL' || lead.uf === ufQuery;
+        const matchCap = Number(lead.capital || 0) >= minCapital;
+        return matchCnae && matchUf && matchCap;
+      });
+
+      const countBadge = document.getElementById('rfbResultCountBadge');
+      if (countBadge) countBadge.innerText = `${filtered.length} empresa${filtered.length === 1 ? '' : 's'}`;
+
+      const tbody = document.getElementById('rfbLeadsBody');
+      if (!tbody) return;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-6 text-center text-slate-500">
+              Nenhuma empresa na amostra atual para esse filtro. Clique em <strong>"Buscar RFB"</strong> para gerar leads Lookalike para esse CNAE/UF!
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 font-bold text-slate-900">${l.razao}<span class="block text-[10px] font-mono text-slate-400">${l.cnpj}</span></td>
+          <td class="py-2.5 text-slate-600">${l.cnae}</td>
+          <td class="py-2.5 text-slate-600"><span class="font-bold text-slate-800">${l.cidade}</span>/${l.uf}</td>
+          <td class="py-2.5 text-right font-mono font-bold text-slate-800">${fmtBRL(l.capital)}</td>
+          <td class="py-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">${l.score}/100</span></td>
+          <td class="py-2.5 text-right">
+            <button onclick="showToast('Lead ${l.razao} (${l.uf}) enviado para o CRM Dataplace!')" class="px-2.5 py-1 rounded-lg bg-blue-950 text-white font-bold text-[11px]">Prospectar</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function resetRfbFilters() {
+      document.getElementById('rfbCnaeFilter').value = '';
+      document.getElementById('rfbUfFilter').value = 'ALL';
+      document.getElementById('rfbCapitalFilter').value = '0';
+      renderRfbProspects();
+    }
+
+    function searchRfbCustomLookalike() {
+      const cnaeInput = document.getElementById('rfbCnaeFilter').value.trim();
+      const ufInput = document.getElementById('rfbUfFilter').value;
+      const minCap = Math.max(1500000, Number(document.getElementById('rfbCapitalFilter').value || 0));
+
+      if (!cnaeInput && ufInput === 'ALL') {
+        renderRfbProspects();
+        showToast('Mostrando toda a base Lookalike RFB ativa.');
+        return;
+      }
+
+      const targetUf = ufInput === 'ALL' ? 'SP' : ufInput;
+      const cityByUf = {
+        SP: 'Campinas', PR: 'Curitiba', MG: 'Belo Horizonte', SC: 'Joinville',
+        RS: 'Caxias do Sul', RJ: 'Resende', GO: 'Anápolis', BA: 'Camaçari', ES: 'Serra', MT: 'Rondonópolis'
+      };
+      const cnaeDisplay = cnaeInput || '2511-0/00 - Estruturas Metálicas & Indústria';
+      const city = cityByUf[targetUf] || 'Polo Industrial';
+
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const leads = data.vendas.rfbLeads;
+
+      const exists = leads.some(l => l.uf === targetUf && l.cnae.toLowerCase().includes(cnaeInput.toLowerCase()));
+      if (!exists) {
+        leads.unshift(
+          {
+            cnpj: `${Math.floor(10 + Math.random() * 88)}.${Math.floor(100 + Math.random() * 899)}.410/0001-72`,
+            razao: `${city} Industrial & Engenharia Ltda`,
+            cnae: cnaeDisplay,
+            cidade: city,
+            uf: targetUf,
+            capital: minCap + 1250000,
+            score: 95
+          },
+          {
+            cnpj: `${Math.floor(10 + Math.random() * 88)}.${Math.floor(100 + Math.random() * 899)}.892/0001-19`,
+            razao: `Grupo Nacional ${targetUf} Soluções S/A`,
+            cnae: cnaeDisplay,
+            cidade: city,
+            uf: targetUf,
+            capital: minCap + 2600000,
+            score: 92
+          }
+        );
+      }
+
+      renderRfbProspects();
+      showToast(`Base RFB consultada: empresas encontradas para ${cnaeDisplay} (${targetUf})!`);
+    }
+
+    function updateSplitPayment() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const rate = Number(document.getElementById('splitRateSlider').value || 18);
+      const bruto = data.financeiro.receber;
+      const retido = Math.round(bruto * (rate / 100));
+      document.getElementById('splitRateLabel').innerText = fmtPct(rate);
+      document.getElementById('splitBrutoVal').innerText = fmtBRL(bruto);
+      document.getElementById('splitRetidoVal').innerText = `- ${fmtBRL(retido)}`;
+      document.getElementById('splitLiquidoVal').innerText = fmtBRL(bruto - retido);
+    }
+
+    function handleRtCnaeChange() {
+      const sel = document.getElementById('rtCnaeProfile');
+      const opt = sel.options[sel.selectedIndex];
+      const rate = Number(opt.dataset.rate || 28.20);
+      const cnae = opt.dataset.cnae || '';
+      document.getElementById('rtCustomCnaeCode').value = cnae;
+      document.getElementById('rtRateSlider').value = rate;
+      document.getElementById('rtCnaeAutoDetectBadge').innerText = rate === 0
+        ? 'Cesta Básica Nacional (Alíquota Zero)'
+        : (rate < 28.20 ? `Benefício Setorial LC 214 (${fmtPct(rate)})` : 'Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)');
+      renderReformaTributaria();
+    }
+
+    function estimateRateFromCnaeInput() {
+      const raw = (document.getElementById('rtCustomCnaeCode').value || '').replace(/\D/g, '');
+      if (raw.length < 2) return;
+      const div2 = parseInt(raw.slice(0, 2), 10);
+      const badge = document.getElementById('rtCnaeAutoDetectBadge');
+      const slider = document.getElementById('rtRateSlider');
+
+      if ([1, 2, 3, 10, 11].includes(div2)) {
+        slider.value = 11.28;
+        badge.innerText = 'CNAE Agro/Alimentos: Redução 60% (~11,28%)';
+      } else if ([85, 86, 87, 88].includes(div2)) {
+        slider.value = 11.28;
+        badge.innerText = 'CNAE Saúde/Educação: Redução 60% (~11,28%)';
+      } else if ([49, 50, 51, 52].includes(div2)) {
+        slider.value = 16.92;
+        badge.innerText = 'CNAE Transporte: Redução 40% (~16,92%)';
+      } else if ([62, 63, 69, 70, 71, 72, 73, 74].includes(div2)) {
+        slider.value = 19.74;
+        badge.innerText = 'CNAE Serviços Prof./TI: Redução 30% (~19,74%)';
+      } else {
+        slider.value = 28.20;
+        badge.innerText = 'Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)';
+      }
+      renderReformaTributaria();
+    }
+
+    function handleRtRegimeChange() {
+      const regime = document.getElementById('rtTaxRegime').value;
+      const note = document.getElementById('rtRegimeNote');
+      const creditSlider = document.getElementById('rtCreditShareSlider');
+
+      if (regime === 'LUCRO_REAL') {
+        creditSlider.value = 85;
+        note.innerText = 'Lucro Real: hoje aproveita crédito apenas sobre insumos diretos; na Reforma passa a creditar 100% das compras e despesas tributadas.';
+      } else if (regime === 'LUCRO_PRESUMIDO') {
+        creditSlider.value = 80;
+        note.innerText = 'Lucro Presumido: hoje não toma crédito de PIS/COFINS; na Reforma ganha direito integral a créditos sobre compras.';
+      } else if (regime === 'SIMPLES_HIBRIDO') {
+        creditSlider.value = 80;
+        note.innerText = 'Simples Híbrido: apura IBS/CBS por fora (Débito - Crédito) para transferir crédito integral aos clientes B2B.';
+      } else {
+        creditSlider.value = 0;
+        note.innerText = 'Simples por Dentro (DAS): mantém recolhimento unificado, porém transfere crédito reduzido aos clientes B2B.';
+      }
+      renderReformaTributaria();
+    }
+
+    function renderReformaTributaria() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const v = getScopedVendas(data.vendas);
+      const pFactor = liveApiState.enabled ? 1.0 : currentPeriodRange.factor;
+
+      const baseVendas = Number(v.faturado || 0);
+      const comprasPeriodo = Math.round(Number(data.compras.mes || 0) * pFactor);
+      const despOperacionais = data.financeiro.dre
+        .filter(r => r.tipo === 'normal' && !r.rubrica.includes('Impostos') && !r.rubrica.includes('CMV'))
+        .reduce((acc, r) => acc + Math.abs(Number(r.valor || 0)), 0);
+      const baseComprasTotal = comprasPeriodo + despOperacionais;
+
+      const fullRate = Number(document.getElementById('rtRateSlider').value || 28.20);
+      const creditShare = Number(document.getElementById('rtCreditShareSlider').value || 85) / 100;
+      const transitionYear = document.getElementById('rtTransitionYear').value;
+      const regime = document.getElementById('rtTaxRegime').value;
+
+      let phaseMultiplier = 1.0;
+      let phaseLabel = '100% IBS + 100% CBS';
+      if (transitionYear === '2026') {
+        phaseMultiplier = 1.0 / 28.20;
+        phaseLabel = 'Teste 2026 (0,9% CBS + 0,1% IBS compensável)';
+      } else if (transitionYear === '2027') {
+        phaseMultiplier = 10.50 / 28.20;
+        phaseLabel = '2027 (CBS 10,50% cheia; IBS ainda 0,1%)';
+      } else if (transitionYear === '2029') {
+        phaseMultiplier = (10.50 + 17.70 * 0.10) / 28.20;
+        phaseLabel = '2029 (CBS 100% + 10% IBS)';
+      }
+
+      const appliedRate = regime === 'SIMPLES_DENTRO' ? 0 : +(fullRate * phaseMultiplier).toFixed(2);
+      document.getElementById('rtEffectiveRateLabel').innerText = `${appliedRate.toFixed(2).replace('.', ',')}%`;
+      document.getElementById('rtCreditShareLabel').innerText = `${Math.round(creditShare * 100)}%`;
+
+      const debitosIbsCbs = Math.round(baseVendas * (appliedRate / 100));
+      const baseCreditavel = Math.round(baseComprasTotal * creditShare);
+      const creditosIbsCbs = regime === 'SIMPLES_DENTRO' ? 0 : Math.round(baseCreditavel * (appliedRate / 100));
+      const impostoLiquidoPagar = Math.max(0, debitosIbsCbs - creditosIbsCbs);
+      const cargaEfetivaSobreReceita = baseVendas > 0 ? (impostoLiquidoPagar / baseVendas) * 100 : 0;
+
+      const impostosDreRow = data.financeiro.dre.find(r => r.rubrica.includes('Impostos sobre Vendas'));
+      let tributosAtuais = impostosDreRow ? Math.abs(Number(impostosDreRow.valor || 0)) : 0;
+      if (tributosAtuais === 0 && baseVendas > 0) {
+        const defaultOldRate = regime === 'LUCRO_REAL' ? 0.165 : (regime === 'LUCRO_PRESUMIDO' ? 0.1365 : 0.085);
+        tributosAtuais = Math.round(baseVendas * defaultOldRate);
+      }
+      if (regime === 'SIMPLES_DENTRO') {
+        tributosAtuais = Math.round(baseVendas * 0.085);
+      }
+
+      const efetivoPosReforma = regime === 'SIMPLES_DENTRO' ? tributosAtuais : impostoLiquidoPagar;
+      const deltaValor = efetivoPosReforma - tributosAtuais;
+
+      document.getElementById('rtDebitosValor').innerText = fmtBRL(debitosIbsCbs);
+      document.getElementById('rtDebitosSub').innerText = `Base Vendas: ${fmtBRL(baseVendas)} (${phaseLabel})`;
+
+      document.getElementById('rtCreditosValor').innerText = `- ${fmtBRL(creditosIbsCbs)}`;
+      document.getElementById('rtCreditosSub').innerText = `Base Creditável (${Math.round(creditShare * 100)}%): ${fmtBRL(baseCreditavel)}`;
+
+      document.getElementById('rtLiquidoPagarValor').innerText = fmtBRL(efetivoPosReforma);
+      document.getElementById('rtCargaEfetivaReal').innerText = `Carga líquida sobre faturamento: ${fmtPct(baseVendas > 0 ? (efetivoPosReforma / baseVendas) * 100 : 0)}`;
+
+      const deltaEl = document.getElementById('rtDeltaValor');
+      const deltaBadge = document.getElementById('rtDeltaBadge');
+      if (deltaValor < 0) {
+        deltaEl.innerText = `- ${fmtBRL(Math.abs(deltaValor))}`;
+        deltaEl.className = 'text-2xl font-bold text-emerald-700';
+        deltaBadge.innerText = 'Economia Tributária';
+        deltaBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold';
+      } else if (deltaValor > 0) {
+        deltaEl.innerText = `+ ${fmtBRL(deltaValor)}`;
+        deltaEl.className = 'text-2xl font-bold text-rose-700';
+        deltaBadge.innerText = 'Aumento de Carga';
+        deltaBadge.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold';
+      } else {
+        deltaEl.innerText = 'R$ 0';
+        deltaEl.className = 'text-2xl font-bold text-slate-900';
+        deltaBadge.innerText = 'Neutro';
+        deltaBadge.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold';
+      }
+      document.getElementById('rtSistemaAtualSub').innerText = `Tributos atuais no período: ${fmtBRL(tributosAtuais)}`;
+
+      const cbsPart = +(appliedRate * (10.50 / 28.20)).toFixed(2);
+      const ibsPart = +(appliedRate - cbsPart).toFixed(2);
+      const debCbs = Math.round(baseVendas * (cbsPart / 100));
+      const debIbs = debitosIbsCbs - debCbs;
+      const credCbs = Math.round(baseCreditavel * (cbsPart / 100));
+      const credIbs = creditosIbsCbs - credCbs;
+
+      document.getElementById('rtMemoryTableBody').innerHTML = `
+        <tr class="font-bold text-slate-900 bg-slate-50">
+          <td class="py-2.5">(+) Débito Bruto CBS (Federal) nas Vendas</td>
+          <td class="py-2.5 text-right font-mono">${fmtBRL(baseVendas)}</td>
+          <td class="py-2.5 text-right font-mono">${cbsPart.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 text-right font-mono text-rose-700">${fmtBRL(debCbs)}</td>
+        </tr>
+        <tr class="font-bold text-slate-900 bg-slate-50">
+          <td class="py-2.5">(+) Débito Bruto IBS (Estadual/Municipal) nas Vendas</td>
+          <td class="py-2.5 text-right font-mono">${fmtBRL(baseVendas)}</td>
+          <td class="py-2.5 text-right font-mono">${ibsPart.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 text-right font-mono text-rose-700">${fmtBRL(debIbs)}</td>
+        </tr>
+        <tr class="text-emerald-800">
+          <td class="py-2.5">(-) Crédito Financeiro CBS (Compras + Despesas Operacionais)</td>
+          <td class="py-2.5 text-right font-mono">${fmtBRL(baseCreditavel)}</td>
+          <td class="py-2.5 text-right font-mono">${cbsPart.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 text-right font-mono font-bold">- ${fmtBRL(credCbs)}</td>
+        </tr>
+        <tr class="text-emerald-800">
+          <td class="py-2.5">(-) Crédito Financeiro IBS (Compras + Despesas Operacionais)</td>
+          <td class="py-2.5 text-right font-mono">${fmtBRL(baseCreditavel)}</td>
+          <td class="py-2.5 text-right font-mono">${ibsPart.toFixed(2).replace('.', ',')}%</td>
+          <td class="py-2.5 text-right font-mono font-bold">- ${fmtBRL(credIbs)}</td>
+        </tr>
+        <tr class="bg-blue-950 text-white font-bold">
+          <td class="py-3 px-2">(=) Saldo Líquido IBS + CBS a Recolher (Débito - Crédito)</td>
+          <td class="py-3 px-2 text-right font-mono">—</td>
+          <td class="py-3 px-2 text-right font-mono">${fmtPct(cargaEfetivaSobreReceita)}</td>
+          <td class="py-3 px-2 text-right font-mono">${fmtBRL(efetivoPosReforma)}</td>
+        </tr>
+      `;
+
+      const insights = [];
+      const ratioComprasVendas = baseVendas > 0 ? (baseComprasTotal / baseVendas) * 100 : 0;
+      insights.push(`
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <strong class="text-slate-900 block mb-0.5">Relação Entradas Creditáveis × Faturamento: ${fmtPct(ratioComprasVendas)}</strong>
+          <span class="text-slate-600">Suas compras (${fmtBRL(comprasPeriodo)}) somadas às despesas operacionais (${fmtBRL(despOperacionais)}) geram <strong>${fmtBRL(creditosIbsCbs)}</strong> de abatimento direto no imposto devido.</span>
+        </div>
+      `);
+
+      if (regime === 'SIMPLES_DENTRO') {
+        insights.push(`
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+            <strong class="text-blue-950 block mb-0.5">Simples Nacional: Atenção à Perda de Competitividade B2B</strong>
+            <span class="text-blue-900">Permanecendo no DAS tradicional, seu cliente B2B tomará crédito menor. Teste selecionar <strong>"Simples Nacional — Opção Híbrida"</strong> acima para simular se o crédito das suas compras compensa apurar por fora.</span>
+          </div>
+        `);
+      } else {
+        insights.push(`
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <strong class="text-emerald-950 block mb-0.5">Aproveitamento Pleno de Créditos (Fim da Cumulatividade)</strong>
+            <span class="text-emerald-900">No novo sistema, fretes, energia elétrica, telecomunicações, softwares e insumos passam a gerar crédito integral de ${appliedRate.toFixed(2).replace('.', ',')}%, reduzindo sua alíquota nominal de ${appliedRate.toFixed(2).replace('.', ',')}% para uma carga efetiva real de <strong>${fmtPct(cargaEfetivaSobreReceita)}</strong>.</span>
+          </div>
+        `);
+      }
+      document.getElementById('rtInsightsList').innerHTML = insights.join('');
+    }
+
+    function openAiModal() {
+      const container = document.getElementById('aiInsightsContent');
+      if (container.children.length === 0) {
+        appendAiExecutiveSummary();
+      }
+      document.getElementById('aiModal').classList.remove('hidden');
+      document.getElementById('aiModal').classList.add('flex');
+    }
+
+    function openAiModalWithPrompt(promptText) {
+      openAiModal();
+      askAiSuggestion(promptText);
+    }
+
+    function closeAiModal() {
+      document.getElementById('aiModal').classList.add('hidden');
+      document.getElementById('aiModal').classList.remove('flex');
+    }
+
+    function appendAiExecutiveSummary() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const v = getScopedVendas(data.vendas);
+      const f = data.financeiro;
+      const c = data.compras;
+      const container = document.getElementById('aiInsightsContent');
+
+      container.innerHTML = `
+        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200">
+          <div class="flex items-center justify-between mb-1">
+            <strong class="text-blue-950">Resumo Executivo Automático (${currentPeriodRange.label})</strong>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-950 text-white">${liveApiState.enabled ? liveApiState.dwDatabase : 'DEMO'}</span>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            • <strong>Comercial:</strong> Faturamento de <strong>${fmtBRL(v.faturado)}</strong> (${v.faturadoQtd} NFs), carteira em aberto de <strong>${fmtBRL(v.aberto)}</strong> e margem de <strong>${fmtPct(v.margemPct)}</strong>.<br/>
+            • <strong>Financeiro & Atrasos:</strong> A receber em aberto <strong>${fmtBRL(f.receber)}</strong> (sendo <strong>${fmtBRL(f.receberAtraso || 0)}</strong> vencido) vs. A pagar <strong>${fmtBRL(f.pagar)}</strong> (<strong>${fmtBRL(f.pagarAtraso || 0)}</strong> vencido).<br/>
+            • <strong>Suprimentos:</strong> Compras no período somam <strong>${fmtBRL(c.mes)}</strong>. Pergunte abaixo para cruzar qualquer indicador!
+          </p>
+        </div>
+      `;
+    }
+
+    function askAiSuggestion(question) {
+      document.getElementById('aiQuestionInput').value = question;
+      processAiQuestion(question);
+    }
+
+    function handleAiQuestionSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('aiQuestionInput');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      processAiQuestion(q);
+    }
+
+    function processAiQuestion(question) {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const v = getScopedVendas(data.vendas);
+      const f = data.financeiro;
+      const c = data.compras;
+      const e = data.estoque;
+      const pcp = data.producao || demoConsolidated.producao;
+      const qLower = question.toLowerCase();
+
+      const container = document.getElementById('aiInsightsContent');
+      container.innerHTML += `
+        <div class="flex justify-end">
+          <div class="bg-blue-950 text-white px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] font-medium">
+            ${question}
+          </div>
+        </div>
+      `;
+
+      let answerHtml = '';
+      if (/atras|inadimpl|receber|pagar|caixa|financeir|saldo/.test(qLower)) {
+        const saldo = f.receber - f.pagar;
+        const impactoAtrasoCaixa = saldo - (f.receberAtraso || 0);
+        answerHtml = `
+          <strong>Cruzamento Financeiro × Caixa × Comercial:</strong><br/>
+          • <strong>Contas a Receber em Atraso:</strong> <span class="text-rose-700 font-bold">${fmtBRL(f.receberAtraso || 0)}</span> (${f.receberAtrasoQtd || 0} títulos vencidos, representando <strong>${fmtPct(f.inadimplencia)}</strong> da carteira a receber de ${fmtBRL(f.receber)}).<br/>
+          • <strong>Contas a Pagar em Atraso:</strong> <span class="text-amber-800 font-bold">${fmtBRL(f.pagarAtraso || 0)}</span> (${f.pagarAtrasoQtd || 0} títulos vencidos).<br/>
+          • <strong>Impacto no Caixa Líquido:</strong> O saldo projetado é de <strong>${fmtBRL(saldo)}</strong>, mas descontando os recebíveis vencidos o caixa líquido garantido cai para <strong>${fmtBRL(impactoAtrasoCaixa)}</strong>. Recomenda-se acionar cobrança imediata sobre os títulos vencidos antes de liberar novas ordens de compra (${fmtBRL(c.aberto || 0)} em aberto).
+        `;
+      } else if (/vendedor|meta|margem|comerc|cliente|fatur/.test(qLower)) {
+        const topSeller = [...v.vendedores].sort((a, b) => b.realizado - a.realizado)[0];
+        const bestMarginSeller = [...v.vendedores].sort((a, b) => b.margem - a.margem)[0];
+        const topCli = v.topClientes[0];
+        answerHtml = `
+          <strong>Cruzamento Comercial × Metas × Rentabilidade:</strong><br/>
+          • <strong>Líder de Faturamento:</strong> ${topSeller ? `<strong>${topSeller.nome}</strong> com <strong>${fmtBRL(topSeller.realizado)}</strong> (margem de ${fmtPct(topSeller.margem)})` : 'Sem vendas no período'}.<br/>
+          • <strong>Melhor Rentabilidade:</strong> ${bestMarginSeller ? `<strong>${bestMarginSeller.nome}</strong> liderando com margem de <strong>${fmtPct(bestMarginSeller.margem)}</strong>` : 'N/D'}.<br/>
+          • <strong>Maior Cliente (Curva ABC):</strong> ${topCli ? `<strong>${topCli.cliente}</strong> (${fmtBRL(topCli.faturamento)} • ${fmtPct(topCli.share)} do faturamento)` : 'N/D'}.<br/>
+          • <strong>Tendência de Fechamento:</strong> Somando o faturado (${fmtBRL(v.faturado)}) + carteira em aberto (${fmtBRL(v.aberto)}), a projeção atinge <strong>${fmtBRL(v.tendenciaFechamento)}</strong> frente à meta consolidada de <strong>${fmtBRL(v.metaMes)}</strong>.
+        `;
+      } else if (/pcp|mrp|produc|fabr|op|gargal|estoque|ruptur/.test(qLower)) {
+        const critOps = pcp.ordens.filter(o => !o.mrpOk);
+        const topItemComp = (c.topItens || [])[0];
+        answerHtml = `
+          <strong>Cruzamento PCP (MRP) × Estoque × Compras:</strong><br/>
+          • <strong>Ordens de Produção com Gargalo BOM:</strong> <strong>${critOps.length} OPs</strong> apresentam déficit de Semi-Acabados ou Matéria-Prima (${critOps.map(o => `${o.op}: ${o.faltaItem}`).join('; ') || 'nenhum déficit'}).<br/>
+          • <strong>Ponto de Pedido em Estoque:</strong> <strong>${e.ruptura} itens</strong> precisam de reposição imediata pelo menor Lead Time.<br/>
+          • <strong>Principal Item Comprado no Período:</strong> ${topItemComp ? `<strong>${topItemComp.nome}</strong> (${fmtBRL(topItemComp.volume)})` : 'Sem compras no período'}.
+        `;
+      } else if (/reforma|ibs|cbs|tribut|impost|split/.test(qLower)) {
+        const rate = Number(document.getElementById('rtRateSlider')?.value || 28.20);
+        const deb = Math.round(v.faturado * (rate / 100));
+        const cred = Math.round((c.mes * 0.85) * (rate / 100));
+        answerHtml = `
+          <strong>Cruzamento Reforma Tributária (Débito Vendas × Crédito Compras):</strong><br/>
+          • <strong>Débito IBS/CBS (${fmtPct(rate)} sobre ${fmtBRL(v.faturado)}):</strong> <span class="text-rose-700 font-bold">${fmtBRL(deb)}</span>.<br/>
+          • <strong>Crédito Estimado nas Compras (${fmtBRL(c.mes)}):</strong> <span class="text-emerald-700 font-bold">- ${fmtBRL(cred)}</span>.<br/>
+          • <strong>Imposto Líquido a Recolher:</strong> <strong>${fmtBRL(Math.max(0, deb - cred))}</strong> (além da atenção ao Split Payment sobre os ${fmtBRL(f.receber)} de contas a receber).
+        `;
+      } else {
+        const topFornec = c.fornecedores[0];
+        const topItem = (c.topItens || [])[0];
+        answerHtml = `
+          <strong>Análise Cruzada 360° (${currentPeriodRange.label}):</strong><br/>
+          1. <strong>Receita vs. Compras:</strong> Você faturou <strong>${fmtBRL(v.faturado)}</strong> (margem ${fmtPct(v.margemPct)}) e comprou <strong>${fmtBRL(c.mes)}</strong> ${topFornec ? `(principal fornecedor: <strong>${topFornec.nome}</strong> com ${fmtBRL(topFornec.volume)})` : ''}.<br/>
+          2. <strong>Item #1 de Compra:</strong> ${topItem ? `<strong>${topItem.nome}</strong> (${fmtBRL(topItem.volume)})` : 'Nenhum item comprado no período'}.<br/>
+          3. <strong>Saúde Financeira:</strong> Receber em aberto <strong>${fmtBRL(f.receber)}</strong> (atraso: ${fmtBRL(f.receberAtraso || 0)}) vs. Pagar <strong>${fmtBRL(f.pagar)}</strong> (atraso: ${fmtBRL(f.pagarAtraso || 0)}).
+        `;
+      }
+
+      container.innerHTML += `
+        <div class="p-3.5 rounded-2xl rounded-tl-sm bg-slate-100 border border-slate-200 text-slate-800 leading-relaxed">
+          ${answerHtml}
+        </div>
+      `;
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').innerText = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initDefaultPeriodInputs();
+      const loginHostInp = document.getElementById('loginHostInput');
+      if (loginHostInp && window.location.protocol.startsWith('http')) {
+        loginHostInp.value = window.location.origin;
+      }
+
+      let restored = false;
+      try {
+        const savedRaw = sessionStorage.getItem('dp_bi_session');
+        if (savedRaw) {
+          const saved = JSON.parse(savedRaw);
+          if (saved && saved.token && saved.host) {
+            liveApiState.enabled = true;
+            liveApiState.host = saved.host;
+            liveApiState.dwDatabase = saved.dwDatabase || 'AMP_DW';
+            liveApiState.token = saved.token;
+            liveApiState.userEmail = saved.userEmail || null;
+            document.getElementById('apiHostInput').value = liveApiState.host;
+            document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+            updateUsersManagerVisibility();
+            if (saved.role && ['ADMIN', 'MANAGER', 'SELLER'].includes(saved.role)) {
+              document.getElementById('roleSelector').value = saved.role;
+              handleRoleChange();
+            }
+            restored = await fetchAndApplyLiveDashboard();
+          }
+        }
+      } catch (e) {}
+
+      if (!restored) {
+        const overlay = document.getElementById('loginOverlay');
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>
