@@ -459,7 +459,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resTopFornecedores,
       resTopItensComprados,
       resIndustryCheck,
-      resUltimoPeriodo
+      resUltimoPeriodo,
+      resSchemaDebug
     ] = await Promise.all([
       runSafeQuery('Pedidos', `
         SELECT
