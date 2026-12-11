@@ -145,53 +145,53 @@ async function getPoolForDw(dwName) {
 
 // ============================================================================
 // 4. MIDDLEWARES DE SEGURANÇA & FRONTEND ESTÁTICO
-// ============================================================================
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: '1mb' }));
-
-const allowedOrigins = (process.env.CORS_ORIGINS || '')
-  .split(',')
-  .map(s => s.trim())
-  .filter(Boolean);
-
-app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-      return cb(null, true);
-    }
-    return cb(new Error('Origem não autorizada pelo CORS'));
-  }
-}));
-
-app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 180 }));
-app.use(express.static(path.join(__dirname, 'public')));
-
-function authenticateJWT(req, res, next) {
-  const auth = req.headers.authorization || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-  if (!token) return res.status(401).json({ sucesso: false, erro: 'Token ausente' });
-
-  try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    return next();
-  } catch (err) {
-    return res.status(403).json({ sucesso: false, erro: 'Token inválido ou expirado' });
-  }
-}
-
-function buildEnterpriseFilter(enterpriseId, allowedEnterprises) {
+function buildEnterpriseFilter(enterpriseId, allowedEnterprises, tableAlias = '') {
+  const prefix = tableAlias ? `${tableAlias}.` : '';
   const cleanAllowed = Array.isArray(allowedEnterprises) ? allowedEnterprises : ['ALL'];
   if (!enterpriseId || enterpriseId === 'CONSOLIDATED') {
     if (cleanAllowed.includes('ALL')) return '1=1';
     const ids = cleanAllowed.map(id => parseInt(id, 10)).filter(n => !isNaN(n));
-    return ids.length > 0 ? `EnterpriseId IN (${ids.join(',')})` : '1=0';
+    return ids.length > 0 ? `${prefix}EnterpriseId IN (${ids.join(',')})` : '1=0';
   }
   const entId = parseInt(enterpriseId, 10);
   if (isNaN(entId)) return '1=1';
   if (!cleanAllowed.includes('ALL') && !cleanAllowed.map(String).includes(String(entId))) {
     return '1=0';
   }
-  return `EnterpriseId = ${entId}`;
+  return `${prefix}EnterpriseId = ${entId}`;
+}
+
+// Cache de metadados por banco DW (descobre tabelas e colunas automaticamente)
+const dwSchemaCache = new Map();
+
+async function introspectDwSchema(pool, dbName) {
+  if (dwSchemaCache.has(dbName)) return dwSchemaCache.get(dbName);
+  const res = await pool.request().query(`
+    SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
+    FROM INFORMATION_SCHEMA.COLUMNS
+  `);
+  const tables = {};
+  for (const row of (res.recordset || [])) {
+    const tName = row.TABLE_NAME;
+    if (!tables[tName]) {
+      tables[tName] = { schema: row.TABLE_SCHEMA, cols: new Set() };
+    }
+    tables[tName].cols.add(row.COLUMN_NAME);
+  }
+  const pickTable = (candidates) => candidates.find(t => Boolean(tables[t])) || null;
+  const pickCol = (tableName, candidates) => {
+    if (!tableName || !tables[tableName]) return null;
+    const cols = Array.from(tables[tableName].cols);
+    for (const cand of candidates) {
+      const exact = cols.find(c => c.toLowerCase() === cand.toLowerCase());
+      if (exact) return exact;
+    }
+    return null;
+  };
+
+  const info = { tables, pickTable, pickCol };
+  dwSchemaCache.set(dbName, info);
+  return info;
 }
 
 function resolveDateRange(query) {
@@ -387,7 +387,7 @@ app.get('/api/dre/plano-contas', authenticateJWT, async (req, res) => {
 
   try {
     const pool = await getPoolForDw(req.user.dwDatabase);
-    const entFilter = buildEnterpriseFilter(enterpriseId, req.user.allowedEnterprises);
+    const entFilterFt = buildEnterpriseFilter(enterpriseId, req.user.allowedEnterprises, 'ft');
     const result = await pool.request().query(`
       SELECT TOP 150
         fa.Code AS Codigo,
@@ -396,7 +396,7 @@ app.get('/api/dre/plano-contas', authenticateJWT, async (req, res) => {
         ISNULL(SUM(ABS(ft.Amount)), 0) AS VolumeTotal
       FROM DimFinancialAccount fa
       LEFT JOIN FactFinancialTitle ft
-        ON fa.Id = ft.FinancialAccountId AND ft.${entFilter}
+        ON fa.Id = ft.FinancialAccountId AND ${entFilterFt}
       GROUP BY fa.Code, fa.Name, fa.AccountType
       ORDER BY fa.Code
     `);
@@ -425,14 +425,48 @@ app.post('/api/dre/de-para', authenticateJWT, (req, res) => {
 app.get('/api/dashboard', authenticateJWT, async (req, res) => {
   const { enterpriseId = 'CONSOLIDATED' } = req.query;
   const { startDate, endDate } = resolveDateRange(req.query);
-  const entFilter = buildEnterpriseFilter(enterpriseId, req.user.allowedEnterprises);
   const diagnosticoSql = [];
 
   try {
     const pool = await getPoolForDw(req.user.dwDatabase);
+    const schema = await introspectDwSchema(pool, req.user.dwDatabase);
 
-    const runSafeQuery = async (label, rawSql) => {
+    // Mapeamento dinâmico das tabelas e colunas reais deste DW
+    const tInv = schema.pickTable(['FactInvoiceOrder', 'FactInvoice', 'FactBilling']);
+    const tInvItem = schema.pickTable(['FactInvoiceOrderItem', 'FactInvoiceItem', 'FactBillingItem']);
+    const tSales = schema.pickTable(['FactSalesOrder', 'FactOrder', 'FactSales']);
+    const tFin = schema.pickTable(['FactFinancialTitle', 'FactFinancialMovement', 'FactFinancial', 'FactAccountReceivable']);
+    const tPur = schema.pickTable(['FactPurchaseOrder', 'FactPurchase']);
+    const tPurItem = schema.pickTable(['FactPurchaseOrderItem', 'FactPurchaseItem']);
+    const tStock = schema.pickTable(['FactStockBalance', 'FactStock']);
+
+    const invDateCol = schema.pickCol(tInv, ['IssueDate', 'InvoiceDate', 'EmissionDate', 'BillingDate', 'Date', 'CreationDate']) || 'IssueDate';
+    const invItemFkCol = schema.pickCol(tInvItem, ['InvoiceOrderId', 'InvoiceId', 'BillingId', 'OrderId']) || 'InvoiceOrderId';
+    const invGrossCol = schema.pickCol(tInvItem, ['GrossValue', 'TotalValue', 'Value', 'Amount']) || 'GrossValue';
+    const invNetCol = schema.pickCol(tInvItem, ['NetValue', 'LiquidValue', invGrossCol]) || invGrossCol;
+    const invCostCol = schema.pickCol(tInvItem, ['CostValue', 'TotalCost', 'Cost']) || '0';
+
+    const salesDateCol = schema.pickCol(tSales, ['CreationDate', 'IssueDate', 'OrderDate', 'Date']) || 'CreationDate';
+    const salesValCol = schema.pickCol(tSales, ['GrossValue', 'TotalValue', 'NetValue', 'Value']) || 'GrossValue';
+    const salesStatusCol = schema.pickCol(tSales, ['Status', 'OrderStatus', 'Situation']);
+
+    const finDateCol = schema.pickCol(tFin, ['DueDate', 'MaturityDate', 'ExpirationDate', 'Date']) || 'DueDate';
+    const finOpenCol = schema.pickCol(tFin, ['OpenAmount', 'BalanceAmount', 'PendingAmount', 'Amount']) || 'OpenAmount';
+    const finAmtCol = schema.pickCol(tFin, ['Amount', 'OriginalAmount', 'Value', finOpenCol]) || 'Amount';
+    const finTypeCol = schema.pickCol(tFin, ['FinancialType', 'Type', 'TitleType', 'Nature']) || 'FinancialType';
+
+    const purDateCol = schema.pickCol(tPur, ['CreationDate', 'IssueDate', 'OrderDate', 'Date']) || 'CreationDate';
+    const purValCol = schema.pickCol(tPur, ['GrossValue', 'TotalValue', 'Value']) || 'GrossValue';
+    const purItemFkCol = schema.pickCol(tPurItem, ['PurchaseOrderId', 'PurchaseId', 'OrderId']) || 'PurchaseOrderId';
+    const purItemValCol = schema.pickCol(tPurItem, ['GrossValue', 'TotalValue', 'Value']) || 'GrossValue';
+
+    const stockQtyCol = schema.pickCol(tStock, ['AvailableQuantity', 'Quantity', 'Balance', 'StockQuantity']) || 'AvailableQuantity';
+    const stockConsCol = schema.pickCol(tStock, ['DailyConsumption', 'AverageConsumption', 'Consumption']);
+
+    const runSafeQuery = async (label, rawSql, alias = '') => {
+      if (!rawSql) return [];
       try {
+        const entFilter = buildEnterpriseFilter(enterpriseId, req.user.allowedEnterprises, alias);
         const finalSql = rawSql.replace(/\{\{ENT_FILTER\}\}/g, entFilter);
         const request = pool.request();
         request.input('StartDate', sql.Date, startDate);
@@ -459,188 +493,182 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resTopFornecedores,
       resTopItensComprados,
       resIndustryCheck,
-      resUltimoPeriodo,
-      resSchemaDebug
+      resUltimoPeriodo
     ] = await Promise.all([
-      runSafeQuery('Pedidos', `
+      runSafeQuery('Pedidos', tSales ? `
         SELECT
           COUNT(DISTINCT Id) AS PedidosEmitidosQtd,
-          ISNULL(SUM(GrossValue), 0) AS PedidosEmitidosValor,
-          COUNT(DISTINCT CASE WHEN ISNULL(Status, 0) IN (0, 1) THEN Id END) AS PedidosAbertoQtd,
-          ISNULL(SUM(CASE WHEN ISNULL(Status, 0) IN (0, 1) THEN GrossValue ELSE 0 END), 0) AS PedidosAbertoValor
-        FROM FactSalesOrder
+          ISNULL(SUM(${salesValCol}), 0) AS PedidosEmitidosValor,
+          ${salesStatusCol ? `COUNT(DISTINCT CASE WHEN ISNULL(${salesStatusCol}, 0) IN (0, 1) THEN Id END)` : '0'} AS PedidosAbertoQtd,
+          ${salesStatusCol ? `ISNULL(SUM(CASE WHEN ISNULL(${salesStatusCol}, 0) IN (0, 1) THEN ${salesValCol} ELSE 0 END), 0)` : '0'} AS PedidosAbertoValor
+        FROM ${tSales}
         WHERE {{ENT_FILTER}}
-          AND CAST(CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
-      `),
-      runSafeQuery('FaturamentoPeriodo', `
+          AND CAST(${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+      ` : null),
+      runSafeQuery('FaturamentoPeriodo', (tInv && tInvItem) ? `
         SELECT
           COUNT(DISTINCT inv.Id) AS QtdNotas,
-          ISNULL(SUM(item.GrossValue), 0) AS ValorFaturadoBruto,
-          ISNULL(SUM(item.NetValue), 0) AS ReceitaLiquida,
-          ISNULL(SUM(ISNULL(item.GrossValue, 0) - ISNULL(item.NetValue, 0)), 0) AS ImpostosVendas,
-          ISNULL(SUM(ISNULL(item.CostValue, 0)), 0) AS CmvTotal,
-          ISNULL(SUM(ISNULL(item.NetValue, 0) - ISNULL(item.CostValue, 0)), 0) AS MargemNominal
-        FROM FactInvoiceOrder inv
-        INNER JOIN FactInvoiceOrderItem item
-          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.InvoiceOrderId
-        WHERE inv.{{ENT_FILTER}}
-          AND CAST(inv.IssueDate AS DATE) BETWEEN @StartDate AND @EndDate
-      `),
-      runSafeQuery('HistoricoTrimestre', `
+          ISNULL(SUM(item.${invGrossCol}), 0) AS ValorFaturadoBruto,
+          ISNULL(SUM(item.${invNetCol}), 0) AS ReceitaLiquida,
+          ISNULL(SUM(ISNULL(item.${invGrossCol}, 0) - ISNULL(item.${invNetCol}, 0)), 0) AS ImpostosVendas,
+          ISNULL(SUM(ISNULL(${invCostCol === '0' ? '0' : `item.${invCostCol}`}, 0)), 0) AS CmvTotal,
+          ISNULL(SUM(ISNULL(item.${invNetCol}, 0) - ISNULL(${invCostCol === '0' ? '0' : `item.${invCostCol}`}, 0)), 0) AS MargemNominal
+        FROM ${tInv} inv
+        INNER JOIN ${tInvItem} item
+          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.${invItemFkCol}
+        WHERE {{ENT_FILTER}}
+          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+      ` : null, 'inv'),
+      runSafeQuery('HistoricoTrimestre', (tInv && tInvItem) ? `
         SELECT TOP 5
-          YEAR(inv.IssueDate) AS Ano,
-          MONTH(inv.IssueDate) AS Mes,
-          ISNULL(SUM(item.GrossValue), 0) AS ValorFaturadoBruto
-        FROM FactInvoiceOrder inv
-        INNER JOIN FactInvoiceOrderItem item
-          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.InvoiceOrderId
-        WHERE inv.{{ENT_FILTER}}
-          AND inv.IssueDate >= DATEADD(MONTH, -4, DATEFROMPARTS(YEAR(@EndDate), MONTH(@EndDate), 1))
-          AND CAST(inv.IssueDate AS DATE) <= @EndDate
-        GROUP BY YEAR(inv.IssueDate), MONTH(inv.IssueDate)
+          YEAR(inv.${invDateCol}) AS Ano,
+          MONTH(inv.${invDateCol}) AS Mes,
+          ISNULL(SUM(item.${invGrossCol}), 0) AS ValorFaturadoBruto
+        FROM ${tInv} inv
+        INNER JOIN ${tInvItem} item
+          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.${invItemFkCol}
+        WHERE {{ENT_FILTER}}
+          AND inv.${invDateCol} >= DATEADD(MONTH, -4, DATEFROMPARTS(YEAR(@EndDate), MONTH(@EndDate), 1))
+          AND CAST(inv.${invDateCol} AS DATE) <= @EndDate
+        GROUP BY YEAR(inv.${invDateCol}), MONTH(inv.${invDateCol})
         ORDER BY Ano ASC, Mes ASC
-      `),
-      runSafeQuery('Vendedores', `
+      ` : null, 'inv'),
+      runSafeQuery('Vendedores', (tInv && tInvItem) ? `
         SELECT
           inv.SellerId,
           COALESCE(NULLIF(s.Name, ''), CONCAT('Vendedor ', inv.SellerId)) AS VendedorNome,
           COUNT(DISTINCT inv.Id) AS QtdPedidos,
-          ISNULL(SUM(item.GrossValue), 0) AS FaturamentoRealizado,
-          ISNULL(SUM(ISNULL(item.NetValue, 0) - ISNULL(item.CostValue, 0)), 0) AS MargemNominal
-        FROM FactInvoiceOrder inv
-        INNER JOIN FactInvoiceOrderItem item
-          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.InvoiceOrderId
+          ISNULL(SUM(item.${invGrossCol}), 0) AS FaturamentoRealizado,
+          ISNULL(SUM(ISNULL(item.${invNetCol}, 0) - ISNULL(${invCostCol === '0' ? '0' : `item.${invCostCol}`}, 0)), 0) AS MargemNominal
+        FROM ${tInv} inv
+        INNER JOIN ${tInvItem} item
+          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.${invItemFkCol}
         LEFT JOIN DimSeller s ON inv.SellerId = s.Id
-        WHERE inv.{{ENT_FILTER}}
-          AND CAST(inv.IssueDate AS DATE) BETWEEN @StartDate AND @EndDate
+        WHERE {{ENT_FILTER}}
+          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY inv.SellerId, COALESCE(NULLIF(s.Name, ''), CONCAT('Vendedor ', inv.SellerId))
         ORDER BY FaturamentoRealizado DESC
-      `),
-      runSafeQuery('TopClientes', `
+      ` : null, 'inv'),
+      runSafeQuery('TopClientes', (tInv && tInvItem) ? `
         SELECT TOP 10
           inv.CustomerId,
           COALESCE(NULLIF(c.TradeName, ''), c.Name, CONCAT('Cliente ', inv.CustomerId)) AS ClienteNome,
           MAX(COALESCE(NULLIF(s.Name, ''), 'Carteira DW')) AS VendedorNome,
-          ISNULL(SUM(item.GrossValue), 0) AS Faturamento,
-          ISNULL(SUM(ISNULL(item.NetValue, 0) - ISNULL(item.CostValue, 0)), 0) AS MargemNominal
-        FROM FactInvoiceOrder inv
-        INNER JOIN FactInvoiceOrderItem item
-          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.InvoiceOrderId
+          ISNULL(SUM(item.${invGrossCol}), 0) AS Faturamento,
+          ISNULL(SUM(ISNULL(item.${invNetCol}, 0) - ISNULL(${invCostCol === '0' ? '0' : `item.${invCostCol}`}, 0)), 0) AS MargemNominal
+        FROM ${tInv} inv
+        INNER JOIN ${tInvItem} item
+          ON inv.EnterpriseId = item.EnterpriseId AND inv.Id = item.${invItemFkCol}
         LEFT JOIN DimCustomer c ON inv.CustomerId = c.Id
         LEFT JOIN DimSeller s ON inv.SellerId = s.Id
-        WHERE inv.{{ENT_FILTER}}
-          AND CAST(inv.IssueDate AS DATE) BETWEEN @StartDate AND @EndDate
+        WHERE {{ENT_FILTER}}
+          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY inv.CustomerId, COALESCE(NULLIF(c.TradeName, ''), c.Name, CONCAT('Cliente ', inv.CustomerId))
         ORDER BY Faturamento DESC
-      `),
-      runSafeQuery('ClientesInativos', `
+      ` : null, 'inv'),
+      runSafeQuery('ClientesInativos', tInv ? `
         SELECT TOP 12
           c.Id AS CustomerId,
           COALESCE(NULLIF(c.TradeName, ''), c.Name) AS RazaoSocial,
           c.City AS Cidade,
           c.State AS UF,
-          DATEDIFF(DAY, MAX(inv.IssueDate), GETDATE()) AS DiasInativo
+          DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()) AS DiasInativo
         FROM DimCustomer c
-        INNER JOIN FactInvoiceOrder inv ON c.Id = inv.CustomerId
-        WHERE inv.{{ENT_FILTER}}
-        GROUP BY c.Id, COALESCE(NULLIF(c.TradeName, ''), c.Name), c.City, c.State
-        HAVING DATEDIFF(DAY, MAX(inv.IssueDate), GETDATE()) >= 90
-        ORDER BY DiasInativo DESC
-      `),
-      runSafeQuery('Financeiro', `
-        SELECT
-          FinancialType,
-          ISNULL(SUM(OpenAmount), 0) AS ValorAberto,
-          ISNULL(SUM(CASE WHEN CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE) THEN OpenAmount ELSE 0 END), 0) AS ValorAtraso,
-          COUNT(CASE WHEN CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE) THEN 1 END) AS QtdAtraso
-        FROM FactFinancialTitle
+        INNER JOIN ${tInv} inv ON c.Id = inv.CustomerId
         WHERE {{ENT_FILTER}}
-          AND ISNULL(OpenAmount, 0) > 0
+        GROUP BY c.Id, COALESCE(NULLIF(c.TradeName, ''), c.Name), c.City, c.State
+        HAVING DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()) >= 90
+        ORDER BY DiasInativo DESC
+      ` : null, 'inv'),
+      runSafeQuery('Financeiro', tFin ? `
+        SELECT
+          ${finTypeCol} AS FinancialType,
+          ISNULL(SUM(${finOpenCol}), 0) AS ValorAberto,
+          ISNULL(SUM(CASE WHEN CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE) THEN ${finOpenCol} ELSE 0 END), 0) AS ValorAtraso,
+          COUNT(CASE WHEN CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE) THEN 1 END) AS QtdAtraso
+        FROM ${tFin}
+        WHERE {{ENT_FILTER}}
+          AND ISNULL(${finOpenCol}, 0) > 0
           AND (
-            CAST(DueDate AS DATE) BETWEEN @StartDate AND @EndDate
-            OR CAST(DueDate AS DATE) < CAST(GETDATE() AS DATE)
+            CAST(${finDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+            OR CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE)
           )
-        GROUP BY FinancialType
-      `),
-      runSafeQuery('DreContas', `
+        GROUP BY ${finTypeCol}
+      ` : null),
+      runSafeQuery('DreContas', (tFin && schema.tables['DimFinancialAccount']) ? `
         SELECT
           fa.Code AS Codigo,
           fa.Name AS Rubrica,
           fa.AccountType AS TipoConta,
-          ISNULL(SUM(ft.Amount), 0) AS Valor
-        FROM FactFinancialTitle ft
+          ISNULL(SUM(ft.${finAmtCol}), 0) AS Valor
+        FROM ${tFin} ft
         INNER JOIN DimFinancialAccount fa ON ft.FinancialAccountId = fa.Id
-        WHERE ft.{{ENT_FILTER}}
-          AND CAST(ft.DueDate AS DATE) BETWEEN @StartDate AND @EndDate
+        WHERE {{ENT_FILTER}}
+          AND CAST(ft.${finDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY fa.Code, fa.Name, fa.AccountType
-      `),
-      runSafeQuery('Estoque', `
+      ` : null, 'ft'),
+      runSafeQuery('Estoque', tStock ? `
         SELECT TOP 25
           p.Id AS ProductId,
           p.Name AS ProdutoNome,
-          ISNULL(sb.AvailableQuantity, 0) AS EstoqueDisponivel,
-          ISNULL(sb.DailyConsumption, 1) AS ConsumoDiario,
+          ISNULL(sb.${stockQtyCol}, 0) AS EstoqueDisponivel,
+          ${stockConsCol ? `ISNULL(sb.${stockConsCol}, 1)` : '1'} AS ConsumoDiario,
           10 AS MenorLeadTimeDias,
           'Fornecedor Padrão' AS FornecedorMaisRapido
         FROM DimProduct p
-        LEFT JOIN FactStockBalance sb ON p.Id = sb.ProductId AND sb.{{ENT_FILTER}}
+        LEFT JOIN ${tStock} sb ON p.Id = sb.ProductId AND {{ENT_FILTER}}
         ORDER BY EstoqueDisponivel ASC
-      `),
-      runSafeQuery('Compras', `
+      ` : null, 'sb'),
+      runSafeQuery('Compras', tPur ? `
         SELECT
-          ISNULL(SUM(po.GrossValue), 0) AS ComprasPeriodo,
-          ISNULL(SUM(CASE WHEN ISNULL(po.Status, 0) IN (0, 1) THEN po.GrossValue ELSE 0 END), 0) AS ComprasAberto
-        FROM FactPurchaseOrder po
-        WHERE po.{{ENT_FILTER}}
-          AND CAST(po.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
-      `),
-      runSafeQuery('TopFornecedores', `
+          ISNULL(SUM(po.${purValCol}), 0) AS ComprasPeriodo,
+          ISNULL(SUM(CASE WHEN ISNULL(po.Status, 0) IN (0, 1) THEN po.${purValCol} ELSE 0 END), 0) AS ComprasAberto
+        FROM ${tPur} po
+        WHERE {{ENT_FILTER}}
+          AND CAST(po.${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+      ` : null, 'po'),
+      runSafeQuery('TopFornecedores', (tPur && schema.tables['DimSupplier']) ? `
         SELECT TOP 10
           sup.Id AS SupplierId,
           COALESCE(NULLIF(sup.TradeName, ''), sup.Name) AS FornecedorNome,
           COUNT(DISTINCT po.Id) AS QtdPedidos,
-          ISNULL(SUM(po.GrossValue), 0) AS VolumeComprado
-        FROM FactPurchaseOrder po
+          ISNULL(SUM(po.${purValCol}), 0) AS VolumeComprado
+        FROM ${tPur} po
         INNER JOIN DimSupplier sup ON po.SupplierId = sup.Id
-        WHERE po.{{ENT_FILTER}}
-          AND CAST(po.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
+        WHERE {{ENT_FILTER}}
+          AND CAST(po.${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY sup.Id, COALESCE(NULLIF(sup.TradeName, ''), sup.Name)
         ORDER BY VolumeComprado DESC
-      `),
-      runSafeQuery('TopItensComprados', `
+      ` : null, 'po'),
+      runSafeQuery('TopItensComprados', (tPur && tPurItem) ? `
         SELECT TOP 12
           p.Id AS ProductId,
           p.Name AS ProdutoNome,
           SUM(ISNULL(poi.Quantity, 0)) AS QuantidadeComprada,
-          SUM(ISNULL(poi.GrossValue, 0)) AS VolumeComprado
-        FROM FactPurchaseOrder po
-        INNER JOIN FactPurchaseOrderItem poi
-          ON po.EnterpriseId = poi.EnterpriseId AND po.Id = poi.PurchaseOrderId
+          SUM(ISNULL(poi.${purItemValCol}, 0)) AS VolumeComprado
+        FROM ${tPur} po
+        INNER JOIN ${tPurItem} poi
+          ON po.EnterpriseId = poi.EnterpriseId AND po.Id = poi.${purItemFkCol}
         INNER JOIN DimProduct p ON poi.ProductId = p.Id
-        WHERE po.{{ENT_FILTER}}
-          AND CAST(po.CreationDate AS DATE) BETWEEN @StartDate AND @EndDate
+        WHERE {{ENT_FILTER}}
+          AND CAST(po.${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         GROUP BY p.Id, p.Name
         ORDER BY VolumeComprado DESC
-      `),
+      ` : null, 'po'),
       runSafeQuery('IndustryCheck', `
         SELECT
           (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('FactProductionOrder', 'DimWorkCenter', 'DimProductStructure')) AS QtdTabelasPcp,
-          (SELECT COUNT(*) FROM DimProduct WHERE ProductType IN ('PA', 'SA', 'MP', 'PI')) AS QtdProdutosIndustriais,
-          (SELECT COUNT(*) FROM FactSalesOrder) AS TotalPedidosHistorico,
-          (SELECT COUNT(*) FROM FactInvoiceOrder) AS TotalNotasHistorico
+          0 AS QtdProdutosIndustriais,
+          ${tSales ? `(SELECT COUNT(*) FROM ${tSales})` : '0'} AS TotalPedidosHistorico,
+          ${tInv ? `(SELECT COUNT(*) FROM ${tInv})` : '0'} AS TotalNotasHistorico
       `),
-      runSafeQuery('UltimoPeriodo', `
+      runSafeQuery('UltimoPeriodo', tInv ? `
         SELECT
-          CONVERT(VARCHAR(10), MIN(CAST(IssueDate AS DATE)), 23) AS PrimeiraData,
-          CONVERT(VARCHAR(10), MAX(CAST(IssueDate AS DATE)), 23) AS UltimaData
-        FROM FactInvoiceOrder
+          CONVERT(VARCHAR(10), MIN(CAST(inv.${invDateCol} AS DATE)), 23) AS PrimeiraData,
+          CONVERT(VARCHAR(10), MAX(CAST(inv.${invDateCol} AS DATE)), 23) AS UltimaData
+        FROM ${tInv} inv
         WHERE {{ENT_FILTER}}
-      `),
-      runSafeQuery('SchemaDebug', `
-        SELECT TABLE_NAME, COLUMN_NAME
-        FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_NAME IN ('FactSalesOrder', 'FactInvoiceOrder', 'FactInvoiceOrderItem', 'FactFinancialTitle', 'FactPurchaseOrder')
-      `)
+      ` : null, 'inv')
     ]);
 
     const fat = resFaturamentoPeriodo[0] || {};
@@ -648,37 +676,12 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const cmp = resCompras[0] || {};
     const indInfo = resIndustryCheck[0] || {};
     const ultPer = resUltimoPeriodo[0] || {};
-    const schemaCols = resSchemaDebug || [];
-
-    // Verifica se realmente existem OPs lançadas caso a tabela exista (evita falso positivo em bancos com tabelas vazias)
-    let hasPcpRows = false;
-    if (Number(indInfo.QtdTabelasPcp || 0) > 0) {
-      const checkOpRows = await runSafeQuery('PcpRows', `SELECT COUNT(*) AS QtdOps FROM FactProductionOrder`);
-      hasPcpRows = Number(checkOpRows[0]?.QtdOps || 0) > 0;
-    }
-
-    // Determina se a empresa é Indústria (configuração manual do cadastro de usuário ou auto-detecção real no DW)
-    const userIndPref = (req.user.isIndustry || 'AUTO').toUpperCase();
-    let isIndustryDetected = false;
-    if (userIndPref === 'YES') {
-      isIndustryDetected = true;
-    } else if (userIndPref === 'NO') {
-      isIndustryDetected = false;
-    } else {
-      isIndustryDetected = hasPcpRows || Number(indInfo.QtdProdutosIndustriais || 0) > 0;
-    }
-
-    return res.json({
-      sucesso: true,
-      dwDatabase: req.user.dwDatabase,
-      isIndustry: isIndustryDetected,
-      ultimoPeriodoDisponivel: ultPer.UltimaData ? { inicio: ultPer.PrimeiraData, fim: ultPer.UltimaData } : null,
-      periodo: { startDate, endDate },
+    const availableTableNames = Object.keys(schema.tables).sort();
       diagnosticoSql,
       resumoBanco: {
         totalNotasHistorico: Number(indInfo.TotalNotasHistorico || 0),
         totalPedidosHistorico: Number(indInfo.TotalPedidosHistorico || 0),
-        colunasMapeadas: schemaCols.length
+        tabelasNoDw: availableTableNames.join(', ')
       },
       dados: {
         vendas: {
