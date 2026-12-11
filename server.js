@@ -94,7 +94,7 @@ function ensureDefaultUsers() {
       dwDatabase: 'AMP_DW',
       role: 'ADMIN',
       allowedEnterprises: ['ALL'],
-      isIndustry: 'YES'
+      isIndustry: 'AUTO'
     },
     {
       email: 'bi@regatec.com.br',
@@ -624,7 +624,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       runSafeQuery('IndustryCheck', `
         SELECT
           (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('FactProductionOrder', 'DimWorkCenter', 'DimProductStructure')) AS QtdTabelasPcp,
-          (SELECT COUNT(*) FROM DimProduct WHERE ProductType IN ('PA', 'SA', 'MP', 'PI')) AS QtdProdutosIndustriais
+          (SELECT COUNT(*) FROM DimProduct WHERE ProductType IN ('PA', 'SA', 'MP', 'PI')) AS QtdProdutosIndustriais,
+          (SELECT COUNT(*) FROM FactSalesOrder) AS TotalPedidosHistorico,
+          (SELECT COUNT(*) FROM FactInvoiceOrder) AS TotalNotasHistorico
       `),
       runSafeQuery('UltimoPeriodo', `
         SELECT
@@ -632,6 +634,11 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           CONVERT(VARCHAR(10), MAX(CAST(IssueDate AS DATE)), 23) AS UltimaData
         FROM FactInvoiceOrder
         WHERE {{ENT_FILTER}}
+      `),
+      runSafeQuery('SchemaDebug', `
+        SELECT TABLE_NAME, COLUMN_NAME
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME IN ('FactSalesOrder', 'FactInvoiceOrder', 'FactInvoiceOrderItem', 'FactFinancialTitle', 'FactPurchaseOrder')
       `)
     ]);
 
@@ -640,8 +647,16 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const cmp = resCompras[0] || {};
     const indInfo = resIndustryCheck[0] || {};
     const ultPer = resUltimoPeriodo[0] || {};
+    const schemaCols = resSchemaDebug || [];
 
-    // Determina se a empresa é Indústria (configuração manual do usuário ou auto-detecção no DW)
+    // Verifica se realmente existem OPs lançadas caso a tabela exista (evita falso positivo em bancos com tabelas vazias)
+    let hasPcpRows = false;
+    if (Number(indInfo.QtdTabelasPcp || 0) > 0) {
+      const checkOpRows = await runSafeQuery('PcpRows', `SELECT COUNT(*) AS QtdOps FROM FactProductionOrder`);
+      hasPcpRows = Number(checkOpRows[0]?.QtdOps || 0) > 0;
+    }
+
+    // Determina se a empresa é Indústria (configuração manual do cadastro de usuário ou auto-detecção real no DW)
     const userIndPref = (req.user.isIndustry || 'AUTO').toUpperCase();
     let isIndustryDetected = false;
     if (userIndPref === 'YES') {
@@ -649,7 +664,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     } else if (userIndPref === 'NO') {
       isIndustryDetected = false;
     } else {
-      isIndustryDetected = Number(indInfo.QtdTabelasPcp || 0) > 0 || Number(indInfo.QtdProdutosIndustriais || 0) > 0;
+      isIndustryDetected = hasPcpRows || Number(indInfo.QtdProdutosIndustriais || 0) > 0;
     }
 
     return res.json({
@@ -659,6 +674,11 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ultimoPeriodoDisponivel: ultPer.UltimaData ? { inicio: ultPer.PrimeiraData, fim: ultPer.UltimaData } : null,
       periodo: { startDate, endDate },
       diagnosticoSql,
+      resumoBanco: {
+        totalNotasHistorico: Number(indInfo.TotalNotasHistorico || 0),
+        totalPedidosHistorico: Number(indInfo.TotalPedidosHistorico || 0),
+        colunasMapeadas: schemaCols.length
+      },
       dados: {
         vendas: {
           pedidosEmitidosQtd: ped.PedidosEmitidosQtd || 0,
