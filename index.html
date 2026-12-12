@@ -2278,8 +2278,9 @@
         let receber = 0, receberAtraso = 0, receberAtrasoQtd = 0;
         let pagar = 0, pagarAtraso = 0, pagarAtrasoQtd = 0;
         (fApi.resumoAberto || []).forEach(r => {
-          const tipo = (r.FinancialType || '').toLowerCase();
-          if (tipo.includes('receb')) {
+          const tipo = String(r.FinancialType || '').trim().toLowerCase();
+          const isReceber = tipo.includes('receb') || tipo === 'r' || tipo === '1' || tipo === 'c' || tipo.includes('credit');
+          if (isReceber) {
             receber += Number(r.ValorAberto || 0);
             receberAtraso += Number(r.ValorAtraso || 0);
             receberAtrasoQtd += Number(r.QtdAtraso || 0);
@@ -2375,10 +2376,10 @@
         };
 
         const resumoStr = payload.resumoBanco
-          ? ` • Histórico DW: ${payload.resumoBanco.totalNotasHistorico} NFs / ${payload.resumoBanco.totalPedidosHistorico} Pedidos`
+          ? ` • Histórico DW: ${payload.resumoBanco.totalNotasHistorico} NFs / ${payload.resumoBanco.totalPedidosHistorico} Pedidos | Tabelas DW: ${payload.resumoBanco.tabelasNoDw || ''}`
           : '';
         const diagStr = (payload.diagnosticoSql && payload.diagnosticoSql.length > 0)
-          ? `Avisos SQL: ${payload.diagnosticoSql.join(' | ')}`
+          ? `Avisos SQL: ${payload.diagnosticoSql.join(' | ')}${resumoStr}`
           : `DW: ${liveApiState.dwDatabase} | Período: ${currentPeriodRange.label}${resumoStr}`;
         updateDwBadgeUI(true, diagStr);
         await syncSellerGoalsFromApi();
