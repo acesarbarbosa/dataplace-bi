@@ -201,7 +201,6 @@ function buildEnterpriseFilter(enterpriseId, allowedEnterprises, tableAlias = ''
   return `${prefix}EnterpriseId = ${entId}`;
 }
 
-// Cache de metadados por banco DW (descobre tabelas e colunas automaticamente)
 const dwSchemaCache = new Map();
 
 async function introspectDwSchema(pool, dbName) {
@@ -387,7 +386,6 @@ app.delete('/api/usuarios/:email', authenticateJWT, (req, res) => {
   res.json({ sucesso: true });
 });
 
-// Rota de Backup Completo de Configurações (Super Admin GWTI)
 app.get('/api/admin/backup', authenticateJWT, (req, res) => {
   if (!isSuperAdmin(req.user)) {
     return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
@@ -489,7 +487,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const pool = await getPoolForDw(req.user.dwDatabase);
     const schema = await introspectDwSchema(pool, req.user.dwDatabase);
 
-    // Mapeamento dinâmico das tabelas e colunas reais deste DW
     const tInv = schema.pickTable(['FactInvoiceOrder', 'FactInvoice', 'FactBilling']);
     const tInvItem = schema.pickTable(['FactInvoiceOrderItem', 'FactInvoiceItem', 'FactBillingItem']);
     const tSales = schema.pickTable(['FactSalesOrder', 'FactOrder', 'FactSales']);
@@ -736,7 +733,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const ultPer = resUltimoPeriodo[0] || {};
     const availableTableNames = Object.keys(schema.tables).sort();
 
-    // Determina se a empresa é Indústria (configuração manual do usuário tem prioridade sobre auto-detecção)
     const store = readJsonStore(USERS_FILE, { users: [] });
     const dbUser = (store.users || []).find(u => u.email.toLowerCase() === String(req.user.email || '').toLowerCase());
     const industryPref = (dbUser && dbUser.isIndustry) || req.user.isIndustry || 'AUTO';
@@ -812,11 +808,3 @@ app.get('*', (req, res) => {
 app.listen(PORT, () => {
   console.log(`Dataplace BI API rodando na porta ${PORT} (DW padrão: ${DEFAULT_DW})`);
 });
-```
-
----
-
-### 🚀 Como subir agora em 2 minutos (só o `server.js`!):
-1. Atualize **apenas o `server.js`** no seu GitHub (já deixei limpo, sem crases extras nas pontas, com `authenticateJWT`, `express.static`, `return res.json(...)` e o fallback `app.get('*')`);
-2. Aguarde ~35s na aba **Actions** até ficar verde ✅;
-3. Clique em **Pull & Redeploy** no **GWTI Deployment Manager** — o painel vai abrir direto e já trazer os dados reais do **`REGATEC_DW`**! 💪🚀
