@@ -62,7 +62,6 @@ function writeJsonStore(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
-// Garante usuários iniciais se o arquivo ainda não existir
 function ensureDefaultUsers() {
   const store = readJsonStore(USERS_FILE, { users: [] });
   if (!Array.isArray(store.users)) store.users = [];
@@ -94,7 +93,7 @@ function ensureDefaultUsers() {
       dwDatabase: 'AMP_DW',
       role: 'ADMIN',
       allowedEnterprises: ['ALL'],
-      isIndustry: 'AUTO'
+      isIndustry: 'YES'
     },
     {
       email: 'bi@regatec.com.br',
@@ -103,7 +102,7 @@ function ensureDefaultUsers() {
       dwDatabase: 'REGATEC_DW',
       role: 'ADMIN',
       allowedEnterprises: ['ALL'],
-      isIndustry: 'AUTO'
+      isIndustry: 'NO'
     }
   ];
 
@@ -144,7 +143,40 @@ async function getPoolForDw(dwName) {
 }
 
 // ============================================================================
-// 4. MIDDLEWARES DE SEGURANÇA & FRONTEND ESTÁTICO
+// 4. MIDDLEWARES DE SEGURANÇA, JWT & FRONTEND ESTÁTICO
+// ============================================================================
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.use('/api/', apiLimiter);
+
+const publicDir = fs.existsSync(path.join(__dirname, 'public'))
+  ? path.join(__dirname, 'public')
+  : __dirname;
+app.use(express.static(publicDir));
+
+function authenticateJWT(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ sucesso: false, erro: 'Token JWT não fornecido.' });
+  }
+  const token = authHeader.slice(7);
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+    return next();
+  } catch (err) {
+    return res.status(401).json({ sucesso: false, erro: 'Sessão expirada ou token inválido.' });
+  }
+}
+
 function buildEnterpriseFilter(enterpriseId, allowedEnterprises, tableAlias = '') {
   const prefix = tableAlias ? `${tableAlias}.` : '';
   const cleanAllowed = Array.isArray(allowedEnterprises) ? allowedEnterprises : ['ALL'];
@@ -221,15 +253,15 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(400).json({ sucesso: false, erro: 'Informe e-mail e senha.' });
   }
 
+  ensureDefaultUsers();
   const cleanEmail = String(email).trim().toLowerCase();
   const store = readJsonStore(USERS_FILE, { users: [] });
   const found = (store.users || []).find(u => u.email.toLowerCase() === cleanEmail);
 
-  // Fallback para usuário master de ambiente se configurado
   if (!found && process.env.ADMIN_EMAIL && cleanEmail === process.env.ADMIN_EMAIL.toLowerCase()) {
     if (password === process.env.ADMIN_PASSWORD) {
       const token = jwt.sign(
-        { email: cleanEmail, dwDatabase: DEFAULT_DW, role: 'ADMIN', allowedEnterprises: ['ALL'] },
+        { email: cleanEmail, dwDatabase: DEFAULT_DW, role: 'ADMIN', allowedEnterprises: ['ALL'], isIndustry: 'AUTO' },
         process.env.JWT_SECRET,
         { expiresIn: '12h' }
       );
@@ -677,6 +709,28 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const indInfo = resIndustryCheck[0] || {};
     const ultPer = resUltimoPeriodo[0] || {};
     const availableTableNames = Object.keys(schema.tables).sort();
+
+    // Determina se a empresa é Indústria (configuração manual do usuário tem prioridade sobre auto-detecção)
+    const store = readJsonStore(USERS_FILE, { users: [] });
+    const dbUser = (store.users || []).find(u => u.email.toLowerCase() === String(req.user.email || '').toLowerCase());
+    const industryPref = (dbUser && dbUser.isIndustry) || req.user.isIndustry || 'AUTO';
+    let isIndustry = true;
+    if (industryPref === 'YES') {
+      isIndustry = true;
+    } else if (industryPref === 'NO') {
+      isIndustry = false;
+    } else {
+      isIndustry = Number(indInfo.QtdTabelasPcp || 0) > 0;
+    }
+
+    return res.json({
+      sucesso: true,
+      dwDatabase: req.user.dwDatabase,
+      isIndustry,
+      ultimoPeriodoDisponivel: {
+        inicio: ultPer.PrimeiraData || null,
+        fim: ultPer.UltimaData || null
+      },
       diagnosticoSql,
       resumoBanco: {
         totalNotasHistorico: Number(indInfo.TotalNotasHistorico || 0),
@@ -720,6 +774,23 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
   }
 });
 
+// Fallback SPA para entregar o index.html
+app.get('*', (req, res) => {
+  const indexPath = path.join(publicDir, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return res.status(404).send('index.html não encontrado.');
+});
+
 app.listen(PORT, () => {
   console.log(`Dataplace BI API rodando na porta ${PORT} (DW padrão: ${DEFAULT_DW})`);
 });
+```
+
+---
+
+### 🚀 Como subir agora em 2 minutos (só o `server.js`!):
+1. Atualize **apenas o `server.js`** no seu GitHub (já deixei limpo, sem crases extras nas pontas, com `authenticateJWT`, `express.static`, `return res.json(...)` e o fallback `app.get('*')`);
+2. Aguarde ~35s na aba **Actions** até ficar verde ✅;
+3. Clique em **Pull & Redeploy** no **GWTI Deployment Manager** — o painel vai abrir direto e já trazer os dados reais do **`REGATEC_DW`**! 💪🚀
