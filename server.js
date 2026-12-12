@@ -12,6 +12,14 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 5050;
 
+// Blindagem global contra exceções não tratadas (evita queda do container / 404)
+process.on('uncaughtException', (err) => {
+  console.error('[UNCAUGHT_EXCEPTION]', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[UNHANDLED_REJECTION]', reason);
+});
+
 // ============================================================================
 // 1. VALIDAÇÃO ESTRITA DE SEGURANÇA NA INICIALIZAÇÃO
 // ============================================================================
@@ -377,6 +385,24 @@ app.delete('/api/usuarios/:email', authenticateJWT, (req, res) => {
   store.users = store.users.filter(u => u.email.toLowerCase() !== target);
   writeJsonStore(USERS_FILE, store);
   res.json({ sucesso: true });
+});
+
+// Rota de Backup Completo de Configurações (Super Admin GWTI)
+app.get('/api/admin/backup', authenticateJWT, (req, res) => {
+  if (!isSuperAdmin(req.user)) {
+    return res.status(403).json({ sucesso: false, erro: 'Acesso restrito ao Super Admin GWTI.' });
+  }
+  const backupPayload = {
+    exportedAt: new Date().toISOString(),
+    exportedBy: req.user.email,
+    version: '1.0',
+    usersStore: readJsonStore(USERS_FILE, { users: [] }),
+    goalsStore: readJsonStore(GOALS_FILE, {}),
+    dreMappingStore: readJsonStore(DRE_MAP_FILE, {})
+  };
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="dataplace-bi-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  return res.status(200).send(JSON.stringify(backupPayload, null, 2));
 });
 
 // ============================================================================

@@ -1219,9 +1219,15 @@
             <p class="text-[11px] text-slate-400">Cadastre usuários e vincule cada login ao seu Data Warehouse SQL Server</p>
           </div>
         </div>
-        <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
-          <i class="ph-bold ph-x text-lg"></i>
-        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="downloadAdminBackup()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="Baixar cópia de segurança de todos os usuários, metas e De/Para DRE">
+            <i class="ph-bold ph-download-simple"></i>
+            <span>Exportar Backup (.json)</span>
+          </button>
+          <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
+            <i class="ph-bold ph-x text-lg"></i>
+          </button>
+        </div>
       </div>
       <div class="p-5 space-y-4 text-xs">
         <form onsubmit="saveAppUser(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -2048,6 +2054,31 @@
         if (!resp.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao remover usuário');
         await loadAppUsers();
         showToast(`Usuário ${email} removido.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function downloadAdminBackup() {
+      if (!liveApiState.enabled || !liveApiState.token) {
+        showToast('Faça login online para exportar o backup do servidor.');
+        return;
+      }
+      try {
+        const resp = await fetch(`${liveApiState.host}/api/admin/backup`, {
+          headers: { Authorization: `Bearer ${liveApiState.token}` }
+        });
+        if (!resp.ok) throw new Error(`Falha ao gerar backup (HTTP ${resp.status})`);
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dataplace-bi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        showToast('Backup completo baixado com sucesso!');
       } catch (err) {
         showToast(err.message);
       }
