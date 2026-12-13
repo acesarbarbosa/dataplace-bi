@@ -873,7 +873,7 @@
             <select id="rtTransitionYear" onchange="renderReformaTributaria()" class="bg-slate-900 text-white font-bold rounded-lg px-2.5 py-1 border border-slate-700 focus:outline-none cursor-pointer">
               <option value="2033" selected>2033 — Alíquota Cheia (100% IBS + CBS = 28,20%)</option>
               <option value="2029">2029 — Transição (10% IBS + 100% CBS)</option>
-              <option value="2027">2027 — Início CBS 10,50% (Extinção PIS/COFINS)</option>
+              <option value="2027">2027/2028 — CBS Efetiva 10,40% + IBS 0,10% (= 10,50%)</option>
               <option value="2026">2026 — Alíquota Teste (0,9% CBS + 0,1% IBS)</option>
             </select>
           </div>
@@ -896,7 +896,7 @@
               <span class="text-[11px] text-slate-400">Ou informe o CNAE exato:</span>
               <input id="rtCustomCnaeCode" type="text" oninput="estimateRateFromCnaeInput()" placeholder="Ex: 6201-5/01" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-mono text-amber-300 w-32 focus:outline-none focus:border-amber-400" />
               <span id="rtCnaeAutoDetectBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)
+                Ref. Senado: CBS 10,50% (10,40% efetiva em 27/28) + IBS 17,70% = 28,20%
               </span>
             </div>
           </div>
@@ -1039,7 +1039,7 @@
               <span>Substituição de 5 Tributos</span>
             </div>
             <p class="text-slate-600 leading-relaxed">
-              <strong>PIS, COFINS e IPI</strong> dão lugar à <strong>CBS</strong> (Federal, aprovada pelo Senado em <strong>10,50%</strong>). Já <strong>ICMS e ISS</strong> são substituídos pelo <strong>IBS</strong> (Estadual/Municipal, ~<strong>17,70%</strong>), totalizando a referência de <strong>28,20%</strong>.
+              <strong>PIS, COFINS e IPI</strong> dão lugar à <strong>CBS</strong> (alíquota de referência aprovada pelo Senado: <strong>10,50%</strong>; alíquota-padrão efetiva em 2027/2028: <strong>10,40%</strong>, descontando os <strong>0,10%</strong> do IBS de transição). Já <strong>ICMS e ISS</strong> migram para o <strong>IBS</strong> (~<strong>17,70%</strong>), totalizando <strong>28,20%</strong>.
             </p>
           </div>
 
@@ -3078,7 +3078,7 @@
       document.getElementById('rtRateSlider').value = rate;
       document.getElementById('rtCnaeAutoDetectBadge').innerText = rate === 0
         ? 'Cesta Básica Nacional (Alíquota Zero)'
-        : (rate < 28.20 ? `Benefício Setorial LC 214 (${fmtPct(rate)})` : 'Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)');
+        : (rate < 28.20 ? `Benefício Setorial LC 214 (${fmtPct(rate)})` : 'Ref. Senado: CBS 10,50% (10,40% efetiva em 27/28) + IBS 17,70% = 28,20%');
       renderReformaTributaria();
     }
 
@@ -3103,7 +3103,7 @@
         badge.innerText = 'CNAE Serviços Prof./TI: Redução 30% (~19,74%)';
       } else {
         slider.value = 28.20;
-        badge.innerText = 'Regra Geral Senado/LC 214 (CBS 10,50% + IBS 17,70% = 28,20%)';
+        badge.innerText = 'Ref. Senado: CBS 10,50% (10,40% efetiva em 27/28) + IBS 17,70% = 28,20%';
       }
       renderReformaTributaria();
     }
@@ -3148,12 +3148,19 @@
 
       let phaseMultiplier = 1.0;
       let phaseLabel = '100% IBS + 100% CBS';
+      let customCbsPart = null;
+      let customIbsPart = null;
+
       if (transitionYear === '2026') {
         phaseMultiplier = 1.0 / 28.20;
-        phaseLabel = 'Teste 2026 (0,9% CBS + 0,1% IBS compensável)';
+        phaseLabel = 'Teste 2026 (0,90% CBS + 0,10% IBS compensável)';
+        customCbsPart = +(0.90 * (fullRate / 28.20)).toFixed(2);
+        customIbsPart = +(0.10 * (fullRate / 28.20)).toFixed(2);
       } else if (transitionYear === '2027') {
         phaseMultiplier = 10.50 / 28.20;
-        phaseLabel = '2027 (CBS 10,50% cheia; IBS ainda 0,1%)';
+        phaseLabel = '2027/2028 (CBS efetiva 10,40% + IBS 0,10% = 10,50%)';
+        customCbsPart = +(10.40 * (fullRate / 28.20)).toFixed(2);
+        customIbsPart = +(0.10 * (fullRate / 28.20)).toFixed(2);
       } else if (transitionYear === '2029') {
         phaseMultiplier = (10.50 + 17.70 * 0.10) / 28.20;
         phaseLabel = '2029 (CBS 100% + 10% IBS)';
@@ -3211,8 +3218,8 @@
       }
       document.getElementById('rtSistemaAtualSub').innerText = `Tributos atuais no período: ${fmtBRL(tributosAtuais)}`;
 
-      const cbsPart = +(appliedRate * (10.50 / 28.20)).toFixed(2);
-      const ibsPart = +(appliedRate - cbsPart).toFixed(2);
+      const cbsPart = regime === 'SIMPLES_DENTRO' ? 0 : (customCbsPart !== null ? customCbsPart : +(appliedRate * (10.50 / 28.20)).toFixed(2));
+      const ibsPart = regime === 'SIMPLES_DENTRO' ? 0 : (customIbsPart !== null ? customIbsPart : +(appliedRate - cbsPart).toFixed(2));
       const debCbs = Math.round(baseVendas * (cbsPart / 100));
       const debIbs = debitosIbsCbs - debCbs;
       const credCbs = Math.round(baseCreditavel * (cbsPart / 100));
