@@ -561,11 +561,11 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     };
 
     const marginExpr = itemCostCol
-      ? `ISNULL(SUM(${itemNetCol} - ${itemCostCol}), 0)`
-      : `ISNULL(SUM(${itemNetCol} * 0.30), 0)`;
+      ? `ISNULL(SUM(item.${itemNetCol} - item.${itemCostCol}), 0)`
+      : `ISNULL(SUM(item.${itemNetCol} * 0.30), 0)`;
     const cmvExpr = itemCostCol
-      ? `ISNULL(SUM(${itemCostCol}), 0)`
-      : `ISNULL(SUM(${itemNetCol} * 0.70), 0)`;
+      ? `ISNULL(SUM(item.${itemCostCol}), 0)`
+      : `ISNULL(SUM(item.${itemNetCol} * 0.70), 0)`;
 
     const [
       resPedidos,
@@ -603,8 +603,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
           ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido,
           ISNULL(SUM(item.${itemGrossCol} - item.${itemNetCol}), 0) AS ImpostosVendas,
-          ${cmvExpr.replace(new RegExp(itemNetCol, 'g'), `item.${itemNetCol}`).replace(new RegExp(itemCostCol || '___', 'g'), `item.${itemCostCol}`)} AS CmvTotal,
-          ${marginExpr.replace(new RegExp(itemNetCol, 'g'), `item.${itemNetCol}`).replace(new RegExp(itemCostCol || '___', 'g'), `item.${itemCostCol}`)} AS MargemNominal
+          ${cmvExpr} AS CmvTotal,
+          ${marginExpr} AS MargemNominal
         FROM ${tInv} inv
         INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
         WHERE {{ENT_INV}}
@@ -630,7 +630,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           ${tSeller ? `COALESCE(s.Name, 'Vendedor #' + CAST(inv.${invSellerCol} AS VARCHAR(20)))` : `'Vendedor #' + CAST(inv.${invSellerCol} AS VARCHAR(20))`} AS VendedorNome,
           COUNT(DISTINCT inv.${invIdCol}) AS QtdPedidos,
           ISNULL(SUM(item.${itemGrossCol}), 0) AS FaturamentoRealizado,
-          ${marginExpr.replace(new RegExp(itemNetCol, 'g'), `item.${itemNetCol}`).replace(new RegExp(itemCostCol || '___', 'g'), `item.${itemCostCol}`)} AS MargemNominal
+          ${marginExpr} AS MargemNominal
         FROM ${tInv} inv
         INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
         ${tSeller ? `LEFT JOIN ${tSeller} s ON s.Id = inv.${invSellerCol}` : ''}
@@ -646,7 +646,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           ${tCust ? `COALESCE(c.TradeName, c.Name, 'Cliente #' + CAST(inv.${invCustCol} AS VARCHAR(20)))` : `'Cliente #' + CAST(inv.${invCustCol} AS VARCHAR(20))`} AS ClienteNome,
           ${tSeller ? `COALESCE(s.Name, 'Carteira')` : `'Carteira'`} AS VendedorNome,
           ISNULL(SUM(item.${itemGrossCol}), 0) AS Faturamento,
-          ${marginExpr.replace(new RegExp(itemNetCol, 'g'), `item.${itemNetCol}`).replace(new RegExp(itemCostCol || '___', 'g'), `item.${itemCostCol}`)} AS MargemNominal
+          ${marginExpr} AS MargemNominal
         FROM ${tInv} inv
         INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
         ${tCust ? `LEFT JOIN ${tCust} c ON c.Id = inv.${invCustCol}` : ''}
