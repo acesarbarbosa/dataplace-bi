@@ -6,8 +6,12 @@ const sql = require('mssql');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const cors = require('cors');
-const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+
+let helmet = null;
+try { helmet = require('helmet'); } catch (e) { console.warn('[Dataplace BI] helmet opcional não instalado, seguindo sem.'); }
+
+let rateLimit = null;
+try { rateLimit = require('express-rate-limit'); } catch (e) { console.warn('[Dataplace BI] express-rate-limit opcional não instalado, seguindo sem.'); }
 
 process.on('uncaughtException', (err) => {
   console.error('[Dataplace BI][uncaughtException]:', err);
@@ -114,7 +118,9 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'https://bi.dataplace.com.br
   .map(o => o.trim())
   .filter(Boolean);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+if (helmet) {
+  app.use(helmet({ contentSecurityPolicy: false }));
+}
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
@@ -124,12 +130,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '2mb' }));
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 40,
-  standardHeaders: true,
-  legacyHeaders: false
-});
+const loginLimiter = rateLimit
+  ? rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false })
+  : (req, res, next) => next();
 
 app.use(express.static(path.join(__dirname, 'public')));
 
