@@ -637,7 +637,7 @@
     <!-- ABA 4: ESTOQUE & REPOSIÇÃO                                             -->
     <!-- ====================================================================== -->
     <section id="tab-estoque" class="tab-section hidden space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Valor Total em Estoque</span>
           <div id="estValorTotal" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
@@ -652,6 +652,46 @@
           <span class="text-xs font-bold uppercase text-slate-500">Itens em Ponto de Pedido</span>
           <div id="estItensRuptura" class="text-2xl font-bold text-rose-600 mt-1">0 itens</div>
           <p class="text-xs text-slate-500 mt-1">Sugestão automática pelo menor Lead Time</p>
+        </div>
+        <div class="bg-amber-50/70 rounded-2xl p-5 border border-amber-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-amber-900">Estoque Sem Giro (+90d)</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">Custo Médio</span>
+          </div>
+          <div id="estParadoValor" class="text-2xl font-bold text-amber-800 mt-1">R$ 0</div>
+          <p id="estParadoQtdSub" class="text-xs font-semibold text-amber-900 mt-1">0 SKUs sem movimentação recente</p>
+        </div>
+      </div>
+
+      <!-- Tabela: Estoque Parado / Sem Giro Avaliado a Custo Médio -->
+      <div class="bg-white rounded-2xl p-6 border border-amber-200/90 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Radar de Estoque Parado / Sem Giro (Custo Médio)</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">Capital Imobilizado</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Produtos com saldo positivo sem saída há mais de 90 dias, valorizados pelo custo médio unitário</p>
+          </div>
+          <button onclick="openAiModalWithPrompt('Analisar o estoque parado sem giro e sugerir ações de liquidação para liberar caixa')" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i class="ph-bold ph-sparkle"></i>
+            <span>Plano de Giro na IA</span>
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-2.5">Produto / Código</th>
+                <th class="py-2.5 text-right">Saldo Parado</th>
+                <th class="py-2.5 text-right">Custo Médio Unit.</th>
+                <th class="py-2.5 text-right">Custo Total Parado</th>
+                <th class="py-2.5 text-right">Tempo Sem Giro</th>
+                <th class="py-2.5 text-right">Ação Comercial</th>
+              </tr>
+            </thead>
+            <tbody id="deadStockTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
         </div>
       </div>
 
@@ -1060,11 +1100,11 @@
         <button type="button" onclick="askAiSuggestion('Cruzar inadimplência e contas em atraso com saldo de caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
           Inadimplência × Caixa
         </button>
+        <button type="button" onclick="askAiSuggestion('Analisar o estoque parado sem giro e sugerir ações de liquidação para liberar caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
+          Estoque Sem Giro × Caixa
+        </button>
         <button type="button" onclick="askAiSuggestion('Qual vendedor tem maior faturamento e melhor margem?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
           Vendedores × Margem
-        </button>
-        <button type="button" onclick="askAiSuggestion('Cruzar ordens de produção em gargalo com compras e estoque')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          PCP / MRP × Compras
         </button>
         <button type="button" onclick="askAiSuggestion('Impacto líquido da Reforma Tributária cruzando vendas e compras')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
           Vendas × Compras (IBS/CBS)
@@ -1074,7 +1114,7 @@
       <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1"></div>
 
       <form onsubmit="handleAiQuestionSubmit(event)" class="p-4 bg-slate-50 border-t border-slate-200 flex items-center gap-2 shrink-0">
-        <input id="aiQuestionInput" type="text" placeholder="Ex: Cruzar faturamento, contas em atraso e compras do período..." class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
+        <input id="aiQuestionInput" type="text" placeholder="Ex: Quanto temos parado em estoque sem giro pelo custo médio?" class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
           <i class="ph-bold ph-paper-plane-right"></i>
           <span>Perguntar</span>
@@ -1280,6 +1320,7 @@
   <!-- ======================================================================== -->
   <script>
     const fmtBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val || 0);
+    const fmtBRLDec = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
     const fmtPct = (val) => `${Number(val || 0).toFixed(1).replace('.', ',')}%`;
 
     const demoConsolidated = {
@@ -1366,10 +1407,16 @@
       estoque: {
         valor: 2490000, cobertura: 38, ruptura: 3,
         itens: [
-          { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', saldo: 140, consumo: 22.5, lt: 5, fornecedor: 'Gerdau Aços Longos', sugestao: 310 },
-          { codigo: 'CP-2088', nome: 'Rolamento Autocompensador 22210', saldo: 38, consumo: 4.2, lt: 8, fornecedor: 'SKF Rolamentos', sugestao: 60 },
-          { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', saldo: 12, consumo: 1.5, lt: 10, fornecedor: 'Weg Equipamentos', sugestao: 25 },
-          { codigo: 'AC-4015', nome: 'Eletrodo Revestido E7018 3,25mm', saldo: 850, consumo: 18.0, lt: 4, fornecedor: 'ESAB Brasil', sugestao: 0 }
+          { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', saldo: 140, consumo: 22.5, lt: 5, fornecedor: 'Gerdau Aços Longos', sugestao: 310, custoMedio: 105.00 },
+          { codigo: 'CP-2088', nome: 'Rolamento Autocompensador 22210', saldo: 38, consumo: 4.2, lt: 8, fornecedor: 'SKF Rolamentos', sugestao: 60, custoMedio: 450.00 },
+          { codigo: 'EL-3310', nome: 'Motor Trifásico 5CV Alta Eficiência', saldo: 12, consumo: 1.5, lt: 10, fornecedor: 'Weg Equipamentos', sugestao: 25, custoMedio: 2100.00 },
+          { codigo: 'AC-4015', nome: 'Eletrodo Revestido E7018 3,25mm', saldo: 850, consumo: 18.0, lt: 4, fornecedor: 'ESAB Brasil', sugestao: 0, custoMedio: 50.70 }
+        ],
+        parados: [
+          { codigo: 'PA-8820', nome: 'Redutor Série Antiga R-30 (Linha Descontinuada)', saldo: 18, custoMedio: 3420.00, valorParado: 61560, diasSemGiro: 194 },
+          { codigo: 'MP-4410', nome: 'Tubo Aço Inox 316L 2.1/2" Schedule 40', saldo: 95, custoMedio: 485.00, valorParado: 46075, diasSemGiro: 148 },
+          { codigo: 'EL-1904', nome: 'Inversor Frequência 10CV Modelo B', saldo: 11, custoMedio: 2890.00, valorParado: 31790, diasSemGiro: 126 },
+          { codigo: 'CP-7712', nome: 'Válvula Proporcional Hidráulica 3/4"', saldo: 24, custoMedio: 890.00, valorParado: 21360, diasSemGiro: 105 }
         ]
       },
       producao: {
@@ -2297,6 +2344,7 @@
           const cons = Number(it.ConsumoDiario || 1);
           const lt = Number(it.MenorLeadTimeDias || 7);
           const sug = Math.max(0, Math.round(cons * (lt + 10) - saldo));
+          const custoMed = Number(it.CustoMedioUnitario || 0);
           return {
             codigo: `ID-${it.ProductId}`,
             nome: it.ProdutoNome || `Produto ${it.ProductId}`,
@@ -2304,7 +2352,22 @@
             consumo: cons,
             lt,
             fornecedor: it.FornecedorMaisRapido || 'Fornecedor DW',
-            sugestao: sug
+            sugestao: sug,
+            custoMedio: custoMed
+          };
+        });
+
+        const estoqueParadoMapped = (eApi.parados || []).map(it => {
+          const saldo = Number(it.EstoqueDisponivel || 0);
+          const custoMed = Number(it.CustoMedioUnitario || 0);
+          const valParado = Number(it.ValorImobilizadoCustoMedio || (saldo * custoMed));
+          return {
+            codigo: `ID-${it.ProductId}`,
+            nome: it.ProdutoNome || `Produto #${it.ProductId}`,
+            saldo,
+            custoMedio: custoMed,
+            valorParado: valParado,
+            diasSemGiro: Number(it.DiasSemGiro || 90)
           };
         });
 
@@ -2323,6 +2386,11 @@
         }));
 
         const dreHybridRows = buildHybridDreRows(vApi, fApi.dre || []);
+
+        const valorTotalEstoqueReal = estoqueItensMapped.reduce((acc, i) => {
+          const unitCost = i.custoMedio > 0 ? i.custoMedio : 120;
+          return acc + (i.saldo * unitCost);
+        }, 0);
 
         database[currentCompanyKey] = {
           vendas: {
@@ -2367,10 +2435,11 @@
             topItens: topItensCompradosMapped
           },
           estoque: {
-            valor: estoqueItensMapped.reduce((acc, i) => acc + i.saldo * 120, 0),
+            valor: valorTotalEstoqueReal,
             cobertura: 30,
             ruptura: estoqueItensMapped.filter(i => i.sugestao > 0).length,
-            itens: estoqueItensMapped
+            itens: estoqueItensMapped,
+            parados: estoqueParadoMapped
           },
           producao: demoConsolidated.producao
         };
@@ -2695,9 +2764,32 @@
           }).join('');
 
       const est = data.estoque;
+      const paradosList = est.parados || [];
+      const totalParadoCustoMedio = paradosList.reduce((acc, it) => acc + Number(it.valorParado || (it.saldo * it.custoMedio) || 0), 0);
+
       document.getElementById('estValorTotal').innerText = fmtBRL(est.valor);
       document.getElementById('estCoberturaDias').innerText = `${est.cobertura} dias`;
       document.getElementById('estItensRuptura').innerText = `${est.ruptura} itens`;
+      document.getElementById('estParadoValor').innerText = fmtBRL(totalParadoCustoMedio);
+      document.getElementById('estParadoQtdSub').innerText = `${paradosList.length} SKUs sem saída há +90 dias`;
+
+      document.getElementById('deadStockTableBody').innerHTML = paradosList.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhum item sem giro acima de 90 dias encontrado no estoque!</td></tr>`
+        : paradosList.map(item => {
+            const custoTotal = Number(item.valorParado || (item.saldo * item.custoMedio) || 0);
+            return `
+              <tr class="hover:bg-amber-50/40">
+                <td class="py-2.5 font-bold text-slate-900">${item.nome}<span class="block text-[10px] font-mono font-normal text-slate-400">${item.codigo}</span></td>
+                <td class="py-2.5 text-right font-mono font-semibold text-slate-800">${Number(item.saldo || 0).toLocaleString('pt-BR')}</td>
+                <td class="py-2.5 text-right font-mono text-slate-600">${item.custoMedio > 0 ? fmtBRLDec(item.custoMedio) : 'N/D'}</td>
+                <td class="py-2.5 text-right font-mono font-bold text-amber-800">${custoTotal > 0 ? fmtBRL(custoTotal) : 'Sem custo no DW'}</td>
+                <td class="py-2.5 text-right"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-[11px]">${item.diasSemGiro}d parado</span></td>
+                <td class="py-2.5 text-right">
+                  <button onclick="showToast('Campanha de queima de estoque criada para ${item.nome} (${fmtBRL(custoTotal)})!')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[11px]">Liquidar</button>
+                </td>
+              </tr>`;
+          }).join('');
+
       document.getElementById('stockTableBody').innerHTML = est.itens.length === 0
         ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">Sem itens de estoque encontrados.</td></tr>`
         : est.itens.map(item => {
@@ -3209,7 +3301,8 @@
       const data = database[currentCompanyKey] || database.CONSOLIDATED;
       const v = getScopedVendas(data.vendas);
       const f = data.financeiro;
-      const c = data.compras;
+      const paradosList = data.estoque.parados || [];
+      const totalParado = paradosList.reduce((acc, it) => acc + Number(it.valorParado || 0), 0);
       const container = document.getElementById('aiInsightsContent');
 
       container.innerHTML = `
@@ -3221,7 +3314,7 @@
           <p class="text-slate-700 leading-relaxed">
             • <strong>Comercial:</strong> Faturamento de <strong>${fmtBRL(v.faturado)}</strong> (${v.faturadoQtd} NFs), carteira em aberto de <strong>${fmtBRL(v.aberto)}</strong> e margem de <strong>${fmtPct(v.margemPct)}</strong>.<br/>
             • <strong>Financeiro & Atrasos:</strong> A receber em aberto <strong>${fmtBRL(f.receber)}</strong> (sendo <strong>${fmtBRL(f.receberAtraso || 0)}</strong> vencido) vs. A pagar <strong>${fmtBRL(f.pagar)}</strong> (<strong>${fmtBRL(f.pagarAtraso || 0)}</strong> vencido).<br/>
-            • <strong>Suprimentos:</strong> Compras no período somam <strong>${fmtBRL(c.mes)}</strong>. Pergunte abaixo para cruzar qualquer indicador!
+            • <strong>Estoque & Caixa:</strong> <strong>${fmtBRL(totalParado)}</strong> imobilizados a custo médio em ${paradosList.length} SKUs sem giro há +90 dias.
           </p>
         </div>
       `;
@@ -3260,14 +3353,24 @@
       `;
 
       let answerHtml = '';
-      if (/atras|inadimpl|receber|pagar|caixa|financeir|saldo/.test(qLower)) {
+      if (/parado|giro|obsolet|custo medio|custo médio|encalh|liquid/.test(qLower)) {
+        const paradosList = e.parados || [];
+        const totalParado = paradosList.reduce((acc, it) => acc + Number(it.valorParado || 0), 0);
+        const topParado = paradosList[0];
+        answerHtml = `
+          <strong>Diagnóstico de Estoque Sem Giro (+90 dias) × Capital de Giro:</strong><br/>
+          • <strong>Capital Imobilizado pelo Custo Médio:</strong> <span class="text-amber-800 font-bold">${fmtBRL(totalParado)}</span> distribuídos em <strong>${paradosList.length} produtos</strong> sem movimentação de saída.<br/>
+          • <strong>Maior Impacto Individual:</strong> ${topParado ? `<strong>${topParado.nome}</strong> com <strong>${topParado.saldo} unidades</strong> paradas há <strong>${topParado.diasSemGiro} dias</strong> (custo médio ${fmtBRLDec(topParado.custoMedio)} → total <strong>${fmtBRL(topParado.valorParado)}</strong>)` : 'Nenhum item sem giro encontrado'}.<br/>
+          • <strong>Recomendação Executiva:</strong> Criar campanha promocional B2B com desconto progressivo ou bonificação para a equipe comercial girar esses itens — convertendo 70% desse estoque em caixa você libera imediatamente <strong>${fmtBRL(Math.round(totalParado * 0.70))}</strong> para o fluxo financeiro.
+        `;
+      } else if (/atras|inadimpl|receber|pagar|caixa|financeir|saldo/.test(qLower)) {
         const saldo = f.receber - f.pagar;
         const impactoAtrasoCaixa = saldo - (f.receberAtraso || 0);
         answerHtml = `
           <strong>Cruzamento Financeiro × Caixa × Comercial:</strong><br/>
           • <strong>Contas a Receber em Atraso:</strong> <span class="text-rose-700 font-bold">${fmtBRL(f.receberAtraso || 0)}</span> (${f.receberAtrasoQtd || 0} títulos vencidos, representando <strong>${fmtPct(f.inadimplencia)}</strong> da carteira a receber de ${fmtBRL(f.receber)}).<br/>
           • <strong>Contas a Pagar em Atraso:</strong> <span class="text-amber-800 font-bold">${fmtBRL(f.pagarAtraso || 0)}</span> (${f.pagarAtrasoQtd || 0} títulos vencidos).<br/>
-          • <strong>Impacto no Caixa Líquido:</strong> O saldo projetado é de <strong>${fmtBRL(saldo)}</strong>, mas descontando os recebíveis vencidos o caixa líquido garantido cai para <strong>${fmtBRL(impactoAtrasoCaixa)}</strong>. Recomenda-se acionar cobrança imediata sobre os títulos vencidos antes de liberar novas ordens de compra (${fmtBRL(c.aberto || 0)} em aberto).
+          • <strong>Impacto no Caixa Líquido:</strong> O saldo projetado é de <strong>${fmtBRL(saldo)}</strong>, mas descontando os recebíveis vencidos o caixa líquido garantido cai para <strong>${fmtBRL(impactoAtrasoCaixa)}</strong>.
         `;
       } else if (/vendedor|meta|margem|comerc|cliente|fatur/.test(qLower)) {
         const topSeller = [...v.vendedores].sort((a, b) => b.realizado - a.realizado)[0];

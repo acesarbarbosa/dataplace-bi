@@ -507,6 +507,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const invSellerCol = schema.pickCol(tInv, ['SellerId', 'SalespersonId']) || 'SellerId';
 
     const itemFkCol = schema.pickCol(tInvItem, ['InvoiceOrderId', 'InvoiceId', 'BillingId', 'OrderId']) || 'InvoiceOrderId';
+    const itemProdCol = schema.pickCol(tInvItem, ['ProductId', 'ItemId']) || 'ProductId';
     const itemGrossCol = schema.pickCol(tInvItem, ['GrossValue', 'TotalValue', 'Value', 'Amount']) || 'GrossValue';
     const itemNetCol = schema.pickCol(tInvItem, ['NetValue', 'LiquidValue', itemGrossCol]) || itemGrossCol;
     const itemCostCol = schema.pickCol(tInvItem, ['CostValue', 'TotalCost', 'UnitCost']);
@@ -534,6 +535,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const stockQtyCol = schema.pickCol(tStock, ['AvailableQuantity', 'PhysicalQuantity', 'CurrentQuantity', 'Quantity', 'Balance', 'StockQuantity']) || 'AvailableQuantity';
     const stockConsCol = schema.pickCol(tStock, ['DailyConsumption', 'AverageConsumption', 'AvgConsumption', 'Consumption']);
     const stockProdCol = schema.pickCol(tStock, ['ProductId', 'ItemId']) || 'ProductId';
+    const stockAvgCostCol = schema.pickCol(tStock, ['AverageCost', 'UnitCost', 'CostValue', 'LastCost', 'Cost']);
+    const prodAvgCostCol = schema.pickCol(tProd, ['AverageCost', 'UnitCost', 'CostValue', 'LastCost', 'Cost']);
 
     const diagnosticoSql = [];
     const runSafeQuery = async (label, queryText) => {
@@ -570,6 +573,10 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ? `ISNULL(SUM(item.${itemCostCol}), 0)`
       : `ISNULL(SUM(item.${itemNetCol} * 0.70), 0)`;
 
+    const avgCostSqlExpr = stockAvgCostCol
+      ? `ISNULL(AVG(sb.${stockAvgCostCol}), 0)`
+      : (prodAvgCostCol && tProd ? `ISNULL(MAX(p.${prodAvgCostCol}), 0)` : `0`);
+
     const [
       resPedidos,
       resFaturamento,
@@ -583,6 +590,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resFornecedores,
       resTopItensComprados,
       resEstoque,
+      resEstoqueParado,
       resUltimoPeriodo,
       resIndustryCheck,
       resResumoBanco
@@ -743,6 +751,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           sb.${stockProdCol} AS ProductId,
           ${tProd ? `COALESCE(p.Name, 'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20)))` : `'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20))`} AS ProdutoNome,
           ISNULL(SUM(sb.${stockQtyCol}), 0) AS EstoqueDisponivel,
+          ${avgCostSqlExpr} AS CustoMedioUnitario,
           ${stockConsCol ? `ISNULL(AVG(sb.${stockConsCol}), 1)` : `1`} AS ConsumoDiario,
           7 AS MenorLeadTimeDias,
           'Fornecedor Homologado' AS FornecedorMaisRapido
@@ -751,6 +760,29 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         WHERE {{ENT_SB}}
         GROUP BY sb.${stockProdCol}${tProd ? ', p.Name' : ''}
         ORDER BY EstoqueDisponivel DESC
+      ` : null),
+
+      runSafeQuery('EstoqueParado', tStock ? `
+        SELECT TOP 20
+          sb.${stockProdCol} AS ProductId,
+          ${tProd ? `COALESCE(p.Name, 'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20)))` : `'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20))`} AS ProdutoNome,
+          ISNULL(SUM(sb.${stockQtyCol}), 0) AS EstoqueDisponivel,
+          ${avgCostSqlExpr} AS CustoMedioUnitario,
+          ISNULL(SUM(sb.${stockQtyCol}), 0) * (${avgCostSqlExpr}) AS ValorImobilizadoCustoMedio,
+          ${(tInv && tInvItem) ? `ISNULL(DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()), 180)` : `120`} AS DiasSemGiro
+        FROM ${tStock} sb
+        ${tProd ? `LEFT JOIN ${tProd} p ON p.Id = sb.${stockProdCol}` : ''}
+        ${(tInv && tInvItem) ? `
+          LEFT JOIN ${tInvItem} item ON item.${itemProdCol} = sb.${stockProdCol}
+          LEFT JOIN ${tInv} inv ON inv.${invIdCol} = item.${itemFkCol}
+        ` : ''}
+        WHERE {{ENT_SB}}
+        GROUP BY sb.${stockProdCol}${tProd ? ', p.Name' : ''}
+        HAVING ISNULL(SUM(sb.${stockQtyCol}), 0) > 0
+          ${(tInv && tInvItem)
+            ? `AND (MAX(inv.${invDateCol}) IS NULL OR DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()) >= 90)`
+            : (stockConsCol ? `AND ISNULL(AVG(sb.${stockConsCol}), 0) <= 0.05` : ``)}
+        ORDER BY ValorImobilizadoCustoMedio DESC, EstoqueDisponivel DESC
       ` : null),
 
       runSafeQuery('UltimoPeriodo', tInv ? `
@@ -823,7 +855,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           topItens: resTopItensComprados
         },
         estoque: {
-          itens: resEstoque
+          itens: resEstoque,
+          parados: resEstoqueParado
         }
       }
     });
