@@ -607,7 +607,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ? `ISNULL(AVG(sb.${stockAvgCostCol}), 0)`
       : (prodAvgCostCol && tProd ? `ISNULL(MAX(p.${prodAvgCostCol}), 0)` : `0`);
 
-    // Query inteligente para Pedidos (usa FactOrderItem se FactOrder não tiver coluna de valor no cabeçalho)
     let pedidosSql = null;
     if (tSales && salesDateCol) {
       if (salesHeaderValCol) {
@@ -640,7 +639,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       }
     }
 
-    // Query inteligente para Compras Resumo (usa FactPurchaseOrderItem se FactPurchaseOrder não tiver valor no cabeçalho)
     let comprasResumoSql = null;
     if (tPur && purDateCol) {
       if (purHeaderValCol) {
@@ -667,7 +665,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       }
     }
 
-    // Query inteligente para Fornecedores
     let fornecedoresSql = null;
     if (tPur && purDateCol && purSuppCol) {
       if (purHeaderValCol) {
@@ -975,9 +972,3 @@ app.get('*', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[Dataplace BI] Servidor rodando na porta ${PORT}`);
 });
-```
-
-### 🚀 Só 1 arquivo para atualizar no GitHub (`server.js`):
-1. Suba esse **`server.js`** na raiz do seu repositório GitHub (ele já está **100% limpo**, começando direto em `require('dotenv').config();` sem nenhuma crase extra);
-2. Aguarde ~35s na aba **Actions** ✅ e faça **1 único Pull & Redeploy** no **GWTI Deployment Manager**;
-3. Ele vai destravar automaticamente **Pedidos Emitidos**, **Carteira em Aberto**, **Financeiro**, **Compras** e **Estoque (incluindo Estoque Sem Giro a Custo Médio)** no `REGATEC_DW` — e ainda exibe as colunas exatas de cada tabela no modal `API: REGATEC_DW (Online)` para ajustarmos até o último centavo do faturamento! 💪🚀
