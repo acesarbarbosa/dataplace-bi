@@ -361,6 +361,39 @@
         </div>
       </div>
 
+      <!-- Auditoria Detalhada de Notas & Pedidos Faturados (Conferência ERP) -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">Detalhamento de Notas & Pedidos Faturados no Período</h3>
+              <span id="invoiceAuditCountBadge" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200 text-[11px] font-bold">0 documentos</span>
+            </div>
+            <p class="text-xs text-slate-500">Conferência linha a linha com o relatório de faturamento do Dataplace ERP</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="invoiceAuditSearch" type="text" oninput="renderInvoiceAuditTable()" placeholder="Buscar NF, Pedido (PF), Cliente ou Vendedor..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 w-64" />
+            <span id="invoiceAuditTotalBadge" class="px-3 py-1.5 rounded-xl bg-blue-950 text-white text-xs font-bold font-mono">Total: R$ 0,00</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">NF / Pedido (PF)</th>
+                <th class="py-2.5 px-3">Emissão</th>
+                <th class="py-2.5 px-3">Cliente</th>
+                <th class="py-2.5 px-3">Vendedor</th>
+                <th class="py-2.5 px-3 text-center">Itens</th>
+                <th class="py-2.5 px-3 text-right">Valor Bruto</th>
+                <th class="py-2.5 px-3 text-right">Valor Líquido</th>
+              </tr>
+            </thead>
+            <tbody id="invoiceAuditTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
@@ -2408,6 +2441,7 @@
             vendedores: vendedoresMapped,
             topClientes: topClientesMapped,
             inativos: inativosMapped,
+            detalheFaturamento: vApi.detalheFaturamento || [],
             rfbLeads: demoConsolidated.vendas.rfbLeads
           },
           financeiro: {
@@ -2688,6 +2722,7 @@
               </td>
             </tr>`).join('');
 
+      renderInvoiceAuditTable();
       renderRfbProspects();
 
       const fin = data.financeiro;
@@ -2921,40 +2956,70 @@
 
           return `
             <tr class="hover:bg-slate-50 cursor-pointer" onclick="togglePcpBom('${o.op}')">
-              <td class="py-2.5">
+              <td class="py-2.5 font-bold text-slate-900">
                 <div class="flex items-center gap-1.5">
-                  <i class="ph-bold ${isExpanded ? 'ph-caret-down text-blue-950' : 'ph-caret-right text-slate-400'}"></i>
-                  <span class="font-bold text-slate-900">${o.op}</span>
+                  <i class="ph-bold ${isExpanded ? 'ph-caret-down' : 'ph-caret-right'} text-blue-900"></i>
+                  <span>${o.op}</span>
                   ${tipoBadge}
                 </div>
-                <span class="block pl-4 text-[11px] font-semibold text-slate-700">${o.produto}</span>
-                <span class="block pl-4 text-[10px] text-slate-400">${o.cliente}</span>
+                <span class="block text-[11px] font-normal text-slate-500 pl-4">${o.produto} • ${o.cliente}</span>
               </td>
               <td class="py-2.5 text-right font-mono font-bold">${o.qtd}</td>
               <td class="py-2.5 text-slate-600">${o.centro}</td>
-              <td class="py-2.5 text-slate-600">${o.entrega}</td>
+              <td class="py-2.5 font-semibold text-slate-700">${o.entrega}</td>
               <td class="py-2.5 text-center">${statusBadge}</td>
               <td class="py-2.5 text-right" onclick="event.stopPropagation()">${actionBtn}</td>
             </tr>
             ${isExpanded ? `
               <tr>
-                <td colspan="6" class="p-0">
-                  <table class="w-full text-left border-collapse bg-slate-50 border-y border-blue-200">
-                    <thead>
-                      <tr class="text-[10px] uppercase font-bold text-blue-950 bg-blue-50/70">
-                        <th class="py-1.5 pl-6">Componente da Estrutura (BOM)</th>
-                        <th class="py-1.5 px-2">Classificação MRP</th>
-                        <th class="py-1.5 px-2 text-right">Necessidade × Estoque</th>
-                        <th class="py-1.5 px-2">Ação Sugerida</th>
-                        <th class="py-1.5 pr-3 text-right">Roteiro / Fornecedor</th>
-                      </tr>
-                    </thead>
+                <td colspan="6" class="p-0 bg-slate-100/70">
+                  <table class="w-full text-left border-collapse">
                     <tbody>${bomRowsHtml}</tbody>
                   </table>
                 </td>
-              </tr>` : ''}`;
+              </tr>` : ''}
+          `;
         }).join('');
       }
+    }
+
+    function renderInvoiceAuditTable() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      const list = data.vendas.detalheFaturamento || [];
+      const q = (document.getElementById('invoiceAuditSearch')?.value || '').trim().toLowerCase();
+      const filtered = list.filter(row => {
+        if (!q) return true;
+        const hay = `${row.NumeroNota || ''} ${row.PedidoOrigem || ''} ${row.ClienteNome || ''} ${row.VendedorNome || ''} ${row.StatusOperacao || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const totalBruto = filtered.reduce((acc, r) => acc + Number(r.ValorBruto || 0), 0);
+      const countBadge = document.getElementById('invoiceAuditCountBadge');
+      const totalBadge = document.getElementById('invoiceAuditTotalBadge');
+      if (countBadge) countBadge.innerText = `${filtered.length} documento${filtered.length === 1 ? '' : 's'}`;
+      if (totalBadge) totalBadge.innerText = `Total: ${fmtBRLDec(totalBruto)}`;
+
+      const tbody = document.getElementById('invoiceAuditTableBody');
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Nenhum documento faturado encontrado para este filtro/período.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-mono font-bold text-blue-950">
+            NF ${r.NumeroNota || r.InvoiceId}
+            ${r.PedidoOrigem ? `<span class="block text-[10px] font-sans font-semibold text-slate-500">PF/Ped: ${r.PedidoOrigem}</span>` : ''}
+          </td>
+          <td class="py-2.5 px-3 text-slate-600">${formatIsoToBr(r.DataEmissao || '')}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">${r.ClienteNome || 'Cliente'}<span class="block text-[10px] font-normal text-slate-400">${r.StatusOperacao || ''}</span></td>
+          <td class="py-2.5 px-3 text-slate-700">${r.VendedorNome || 'Carteira'}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-slate-600">${r.QtdItens || 1}</td>
+          <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${fmtBRLDec(r.ValorBruto || 0)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-emerald-700 font-semibold">${fmtBRLDec(r.ValorLiquido || 0)}</td>
+        </tr>
+      `).join('');
     }
 
     function renderRfbProspects() {

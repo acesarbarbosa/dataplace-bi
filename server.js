@@ -604,8 +604,21 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       : `ISNULL(SUM(item.${itemNetCol} * 0.70), 0)`;
 
     const avgCostSqlExpr = stockAvgCostCol
-      ? `ISNULL(AVG(sb.${stockAvgCostCol}), 0)`
-      : (prodAvgCostCol && tProd ? `ISNULL(MAX(p.${prodAvgCostCol}), 0)` : `0`);
+      ? `ISNULL(AVG(TRY_CAST(REPLACE(CAST(sb.${stockAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)`
+      : (prodAvgCostCol && tProd ? `ISNULL(MAX(TRY_CAST(REPLACE(CAST(p.${prodAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)` : `0`);
+
+    const stockQtyNumExpr = stockQtyCol
+      ? `TRY_CAST(REPLACE(CAST(sb.${stockQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
+      : `0`;
+
+    // Expressão resiliente para valor de item de pedido (FactOrderItem)
+    const oiQtyCol = schema.pickCol(tSalesItem, ['Quantity', 'Qty', 'OrderedQuantity'], /Qty|Quantity/i);
+    const oiPriceCol = schema.pickCol(tSalesItem, ['UnitPrice', 'Price', 'UnitValue', 'NetUnitPrice'], /Price|UnitValue/i);
+    const salesItemNumExpr = salesItemValCol
+      ? `TRY_CAST(REPLACE(CAST(oi.${salesItemValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
+      : ((oiQtyCol && oiPriceCol)
+        ? `(ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0) * ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiPriceCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0))`
+        : `0`);
 
     let pedidosSql = null;
     if (tSales && salesDateCol) {
@@ -613,26 +626,26 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         pedidosSql = `
           SELECT
             COUNT(*) AS QtdEmitidos,
-            ISNULL(SUM(${salesHeaderValCol}), 0) AS ValorEmitidos,
+            ISNULL(SUM(TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0) AS ValorEmitidos,
             ${salesStatusCol
               ? `COUNT(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN 1 END) AS QtdAberto,
-                 ISNULL(SUM(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN ${salesHeaderValCol} ELSE 0 END), 0) AS ValorAberto`
+                 ISNULL(SUM(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) ELSE 0 END), 0) AS ValorAberto`
               : `0 AS QtdAberto, 0 AS ValorAberto`}
           FROM ${tSales}
           WHERE {{ENT_FILTER}}
             AND CAST(${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         `;
-      } else if (tSalesItem && salesItemValCol) {
+      } else if (tSalesItem) {
         pedidosSql = `
           SELECT
             COUNT(DISTINCT ord.${salesIdCol}) AS QtdEmitidos,
-            ISNULL(SUM(oi.${salesItemValCol}), 0) AS ValorEmitidos,
+            ISNULL(SUM(${salesItemNumExpr}), 0) AS ValorEmitidos,
             ${salesStatusCol
               ? `COUNT(DISTINCT CASE WHEN TRY_CAST(ord.${salesStatusCol} AS INT) IN (0, 1) OR CAST(ord.${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN ord.${salesIdCol} END) AS QtdAberto,
-                 ISNULL(SUM(CASE WHEN TRY_CAST(ord.${salesStatusCol} AS INT) IN (0, 1) OR CAST(ord.${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN oi.${salesItemValCol} ELSE 0 END), 0) AS ValorAberto`
+                 ISNULL(SUM(CASE WHEN TRY_CAST(ord.${salesStatusCol} AS INT) IN (0, 1) OR CAST(ord.${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN ${salesItemNumExpr} ELSE 0 END), 0) AS ValorAberto`
               : `0 AS QtdAberto, 0 AS ValorAberto`}
           FROM ${tSales} ord
-          INNER JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}
+          LEFT JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}
           WHERE {{ENT_ORD}}
             AND CAST(ord.${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
         `;
@@ -711,6 +724,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resTopItensComprados,
       resEstoque,
       resEstoqueParado,
+      resDetalheFaturamento,
       resUltimoPeriodo,
       resIndustryCheck,
       resResumoBanco
@@ -842,9 +856,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         SELECT TOP 25
           sb.${stockProdCol} AS ProductId,
           ${tProd ? `COALESCE(p.Name, 'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20)))` : `'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20))`} AS ProdutoNome,
-          ISNULL(SUM(sb.${stockQtyCol}), 0) AS EstoqueDisponivel,
+          ISNULL(SUM(${stockQtyNumExpr}), 0) AS EstoqueDisponivel,
           ${avgCostSqlExpr} AS CustoMedioUnitario,
-          ${stockConsCol ? `ISNULL(AVG(sb.${stockConsCol}), 1)` : `1`} AS ConsumoDiario,
+          ${stockConsCol ? `ISNULL(AVG(TRY_CAST(REPLACE(CAST(sb.${stockConsCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 1)` : `1`} AS ConsumoDiario,
           7 AS MenorLeadTimeDias,
           'Fornecedor Homologado' AS FornecedorMaisRapido
         FROM ${tStock} sb
@@ -858,9 +872,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         SELECT TOP 20
           sb.${stockProdCol} AS ProductId,
           ${tProd ? `COALESCE(p.Name, 'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20)))` : `'Produto #' + CAST(sb.${stockProdCol} AS VARCHAR(20))`} AS ProdutoNome,
-          ISNULL(SUM(sb.${stockQtyCol}), 0) AS EstoqueDisponivel,
+          ISNULL(SUM(${stockQtyNumExpr}), 0) AS EstoqueDisponivel,
           ${avgCostSqlExpr} AS CustoMedioUnitario,
-          ISNULL(SUM(sb.${stockQtyCol}), 0) * (${avgCostSqlExpr}) AS ValorImobilizadoCustoMedio,
+          ISNULL(SUM(${stockQtyNumExpr}), 0) * (${avgCostSqlExpr}) AS ValorImobilizadoCustoMedio,
           ${(tInv && tInvItem && invDateCol && itemProdCol) ? `ISNULL(DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()), 180)` : `120`} AS DiasSemGiro
         FROM ${tStock} sb
         ${tProd ? `LEFT JOIN ${tProd} p ON p.Id = sb.${stockProdCol}` : ''}
@@ -870,11 +884,38 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         ` : ''}
         WHERE {{ENT_SB}}
         GROUP BY sb.${stockProdCol}${tProd ? ', p.Name' : ''}
-        HAVING ISNULL(SUM(sb.${stockQtyCol}), 0) > 0
+        HAVING ISNULL(SUM(${stockQtyNumExpr}), 0) > 0
           ${(tInv && tInvItem && invDateCol && itemProdCol)
             ? `AND (MAX(inv.${invDateCol}) IS NULL OR DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()) >= 90)`
-            : (stockConsCol ? `AND ISNULL(AVG(sb.${stockConsCol}), 0) <= 0.05` : ``)}
+            : (stockConsCol ? `AND ISNULL(AVG(TRY_CAST(REPLACE(CAST(sb.${stockConsCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0) <= 0.05` : ``)}
         ORDER BY ValorImobilizadoCustoMedio DESC, EstoqueDisponivel DESC
+      ` : null),
+
+      runSafeQuery('DetalheFaturamento', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
+        SELECT TOP 150
+          inv.${invIdCol} AS InvoiceId,
+          ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])} AS VARCHAR(40))` : `CAST(inv.${invIdCol} AS VARCHAR(40))`} AS NumeroNota,
+          ${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber'])} AS VARCHAR(40))` : `''`} AS PedidoOrigem,
+          CONVERT(VARCHAR(10), inv.${invDateCol}, 23) AS DataEmissao,
+          ${tCust && invCustCol ? `COALESCE(c.TradeName, c.Name, 'Cliente #' + CAST(inv.${invCustCol} AS VARCHAR(20)))` : `'Cliente DW'`} AS ClienteNome,
+          ${tSeller && invSellerCol ? `COALESCE(s.Name, 'Carteira')` : `'Carteira'`} AS VendedorNome,
+          ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `CAST(inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])} AS VARCHAR(50))` : `'Faturado'`} AS StatusOperacao,
+          COUNT(*) AS QtdItens,
+          ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
+          ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido
+        FROM ${tInv} inv
+        INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
+        ${tCust && invCustCol ? `LEFT JOIN ${tCust} c ON c.Id = inv.${invCustCol}` : ''}
+        ${tSeller && invSellerCol ? `LEFT JOIN ${tSeller} s ON s.Id = inv.${invSellerCol}` : ''}
+        WHERE {{ENT_INV}}
+          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+        GROUP BY inv.${invIdCol}, inv.${invDateCol}
+          ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `, inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])}` : ''}
+          ${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber']) ? `, inv.${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber'])}` : ''}
+          ${tCust && invCustCol ? `, inv.${invCustCol}, c.TradeName, c.Name` : ''}
+          ${tSeller && invSellerCol ? `, inv.${invSellerCol}, s.Name` : ''}
+          ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `, inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])}` : ''}
+        ORDER BY ValorBruto DESC
       ` : null),
 
       runSafeQuery('UltimoPeriodo', tInv, (tInv && invDateCol) ? `
@@ -909,9 +950,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const resBanco = resResumoBanco[0] || {};
 
     const colsResumo = [
-      tSales ? `${tSales}[${schema.getColsList(tSales).join(',')}]` : '',
-      tFin ? `${tFin}[${schema.getColsList(tFin).join(',')}]` : '',
-      tPur ? `${tPur}[${schema.getColsList(tPur).join(',')}]` : '',
+      tInv ? `${tInv}[${schema.getColsList(tInv).join(',')}]` : '',
+      tSalesItem ? `${tSalesItem}[${schema.getColsList(tSalesItem).join(',')}]` : '',
       tStock ? `${tStock}[${schema.getColsList(tStock).join(',')}]` : ''
     ].filter(Boolean).join(' ; ');
 
@@ -941,7 +981,8 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           historicoTrimestre: [...resHistorico].reverse(),
           vendedores: resVendedores,
           topClientes: resTopClientes,
-          inativos: resInativos
+          inativos: resInativos,
+          detalheFaturamento: resDetalheFaturamento
         },
         financeiro: {
           resumoAberto: resFinanceiro,
