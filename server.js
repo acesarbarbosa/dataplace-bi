@@ -522,23 +522,24 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       || schema.pickTableByPattern(/FinancialClassification|FinancialAccount/i);
 
     // 2. Mapeamento Inteligente de Colunas
-    const invDateCol = schema.pickCol(tInv, ['IssueDate', 'InvoiceDate', 'EmissionDate', 'BillingDate', 'Date', 'CreationDate'], /Date$/i);
+    // Prioriza ClosingDate (Data de Fechamento/Faturamento do PF no Dataplace) ou IssueDate antes de CreationDate!
+    const invDateCol = schema.pickCol(tInv, ['ClosingDate', 'IssueDate', 'InvoiceDate', 'EmissionDate', 'BillingDate', 'CreationDate', 'Date'], /Date$/i);
     const invIdCol = schema.pickCol(tInv, ['Id', 'InvoiceOrderId', 'InvoiceId']) || 'Id';
     const invCustCol = schema.pickCol(tInv, ['CustomerId', 'ClientId']);
     const invSellerCol = schema.pickCol(tInv, ['SellerId', 'SalespersonId']);
 
     const itemFkCol = schema.pickCol(tInvItem, ['InvoiceOrderId', 'InvoiceId', 'BillingId', 'OrderId']) || 'InvoiceOrderId';
     const itemProdCol = schema.pickCol(tInvItem, ['ProductId', 'ItemId']);
-    const itemGrossCol = schema.pickCol(tInvItem, ['GrossValue', 'TotalValue', 'ProductValue', 'Value', 'Amount'], /(Gross|Total|Value|Amount)/i);
+    const itemGrossCol = schema.pickCol(tInvItem, ['GrossValue', 'TotalValue', 'ProductValue', 'SalesValue', 'Value', 'Amount'], /(Gross|Total|Value|Amount)/i);
     const itemNetCol = schema.pickCol(tInvItem, ['NetValue', 'LiquidValue', itemGrossCol], /(Net|Liquid|Value)/i) || itemGrossCol;
     const itemCostCol = schema.pickCol(tInvItem, ['CostValue', 'TotalCost', 'AverageCost', 'UnitCost'], /Cost/i);
 
     // Pedidos (FactOrder + FactOrderItem)
     const salesIdCol = schema.pickCol(tSales, ['Id', 'OrderId', 'SalesOrderId']) || 'Id';
-    const salesDateCol = schema.pickCol(tSales, ['CreationDate', 'OrderDate', 'IssueDate', 'Date'], /Date$/i);
-    const salesHeaderValCol = schema.pickCol(tSales, ['GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
+    const salesDateCol = schema.pickCol(tSales, ['CreationDate', 'OrderDate', 'IssueDate', 'ClosingDate', 'Date'], /Date$/i);
+    const salesHeaderValCol = schema.pickCol(tSales, ['GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'SalesValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
     const salesItemFkCol = schema.pickCol(tSalesItem, ['OrderId', 'SalesOrderId', 'SaleOrderId']) || 'OrderId';
-    const salesItemValCol = schema.pickCol(tSalesItem, ['GrossValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
+    const salesItemValCol = schema.pickCol(tSalesItem, ['GrossValue', 'SalesValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
     const salesStatusCol = schema.pickCol(tSales, ['Status', 'OrderStatus', 'Situation'], /(Status|Situation)/i);
 
     // Financeiro (FactFinancial)
@@ -837,12 +838,14 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
 
       runSafeQuery('Fornecedores', tPur, fornecedoresSql),
 
-      runSafeQuery('TopItensComprados', tPur, (tPur && tPurItem && purDateCol && purItemProdCol && purItemValCol) ? `
+      runSafeQuery('TopItensComprados', tPur, (tPur && tPurItem && purDateCol && purItemProdCol) ? `
         SELECT TOP 10
           poi.${purItemProdCol} AS ProductId,
           ${tProd ? `COALESCE(p.Name, 'Item #' + CAST(poi.${purItemProdCol} AS VARCHAR(20)))` : `'Item #' + CAST(poi.${purItemProdCol} AS VARCHAR(20))`} AS ProdutoNome,
-          ${purItemQtyCol ? `ISNULL(SUM(poi.${purItemQtyCol}), 0)` : `COUNT(*)`} AS QuantidadeComprada,
-          ISNULL(SUM(poi.${purItemValCol}), 0) AS VolumeComprado
+          ${purItemQtyCol ? `ISNULL(SUM(TRY_CAST(REPLACE(CAST(poi.${purItemQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)` : `COUNT(*)`} AS QuantidadeComprada,
+          ISNULL(SUM(${purItemValCol
+            ? `TRY_CAST(REPLACE(CAST(poi.${purItemValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
+            : `(ISNULL(TRY_CAST(REPLACE(CAST(poi.${purItemQtyCol || '1'} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0) * ISNULL(TRY_CAST(REPLACE(CAST(poi.${schema.pickCol(tPurItem, ['UnitPrice', 'Price', 'UnitValue', 'UnitCost'], /Price|Cost|Value/i) || '0'} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0))`}), 0) AS VolumeComprado
         FROM ${tPurItem} poi
         INNER JOIN ${tPur} po ON po.${purIdCol} = poi.${purItemFkCol}
         ${tProd ? `LEFT JOIN ${tProd} p ON p.Id = poi.${purItemProdCol}` : ''}
@@ -892,29 +895,59 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ` : null),
 
       runSafeQuery('DetalheFaturamento', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
-        SELECT TOP 150
-          inv.${invIdCol} AS InvoiceId,
-          ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])} AS VARCHAR(40))` : `CAST(inv.${invIdCol} AS VARCHAR(40))`} AS NumeroNota,
-          ${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber'])} AS VARCHAR(40))` : `''`} AS PedidoOrigem,
-          CONVERT(VARCHAR(10), inv.${invDateCol}, 23) AS DataEmissao,
-          ${tCust && invCustCol ? `COALESCE(c.TradeName, c.Name, 'Cliente #' + CAST(inv.${invCustCol} AS VARCHAR(20)))` : `'Cliente DW'`} AS ClienteNome,
-          ${tSeller && invSellerCol ? `COALESCE(s.Name, 'Carteira')` : `'Carteira'`} AS VendedorNome,
-          ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `CAST(inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])} AS VARCHAR(50))` : `'Faturado'`} AS StatusOperacao,
-          COUNT(*) AS QtdItens,
-          ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
-          ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido
-        FROM ${tInv} inv
-        INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
-        ${tCust && invCustCol ? `LEFT JOIN ${tCust} c ON c.Id = inv.${invCustCol}` : ''}
-        ${tSeller && invSellerCol ? `LEFT JOIN ${tSeller} s ON s.Id = inv.${invSellerCol}` : ''}
-        WHERE {{ENT_INV}}
-          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
-        GROUP BY inv.${invIdCol}, inv.${invDateCol}
-          ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `, inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])}` : ''}
-          ${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber']) ? `, inv.${schema.pickCol(tInv, ['OrderId', 'SalesOrderId', 'OrderNumber'])}` : ''}
-          ${tCust && invCustCol ? `, inv.${invCustCol}, c.TradeName, c.Name` : ''}
-          ${tSeller && invSellerCol ? `, inv.${invSellerCol}, s.Name` : ''}
-          ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `, inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])}` : ''}
+        SELECT TOP 200 * FROM (
+          SELECT
+            CAST(inv.${invIdCol} AS VARCHAR(40)) AS InvoiceId,
+            'NF ' + ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])} AS VARCHAR(40))` : `CAST(inv.${invIdCol} AS VARCHAR(40))`} AS NumeroNota,
+            ${schema.pickCol(tInv, ['SourceId', 'OrderId', 'SalesOrderId', 'OrderNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['SourceId', 'OrderId', 'SalesOrderId', 'OrderNumber'])} AS VARCHAR(40))` : `''`} AS PedidoOrigem,
+            CONVERT(VARCHAR(10), inv.${invDateCol}, 23) AS DataEmissao,
+            ${tCust && invCustCol ? `COALESCE(c.TradeName, c.Name, 'Cliente #' + CAST(inv.${invCustCol} AS VARCHAR(20)))` : `'Cliente DW'`} AS ClienteNome,
+            ${tSeller && invSellerCol ? `COALESCE(s.Name, 'Carteira')` : `'Carteira'`} AS VendedorNome,
+            ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `CAST(inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])} AS VARCHAR(50))` : `'Faturado (NF)'`} AS StatusOperacao,
+            COUNT(*) AS QtdItens,
+            ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
+            ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido
+          FROM ${tInv} inv
+          INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
+          ${tCust && invCustCol ? `LEFT JOIN ${tCust} c ON c.Id = inv.${invCustCol}` : ''}
+          ${tSeller && invSellerCol ? `LEFT JOIN ${tSeller} s ON s.Id = inv.${invSellerCol}` : ''}
+          WHERE {{ENT_INV}}
+            AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+          GROUP BY inv.${invIdCol}, inv.${invDateCol}
+            ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `, inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])}` : ''}
+            ${schema.pickCol(tInv, ['SourceId', 'OrderId', 'SalesOrderId', 'OrderNumber']) ? `, inv.${schema.pickCol(tInv, ['SourceId', 'OrderId', 'SalesOrderId', 'OrderNumber'])}` : ''}
+            ${tCust && invCustCol ? `, inv.${invCustCol}, c.TradeName, c.Name` : ''}
+            ${tSeller && invSellerCol ? `, inv.${invSellerCol}, s.Name` : ''}
+            ${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus']) ? `, inv.${schema.pickCol(tInv, ['OperationTypeName', 'Status', 'InvoiceStatus'])}` : ''}
+          ${(tSales && tSalesItem && schema.hasCol(tSales, 'ClosingDate') && schema.hasCol(tInv, 'SourceId')) ? `
+          UNION ALL
+          SELECT
+            'PF-' + CAST(ord.${salesIdCol} AS VARCHAR(40)) AS InvoiceId,
+            'PF: ' + CAST(ord.${salesIdCol} AS VARCHAR(40)) AS NumeroNota,
+            CAST(ord.${salesIdCol} AS VARCHAR(40)) AS PedidoOrigem,
+            CONVERT(VARCHAR(10), ord.ClosingDate, 23) AS DataEmissao,
+            ${tCust && schema.hasCol(tSales, 'CustomerId') ? `COALESCE(c2.TradeName, c2.Name, 'Cliente #' + CAST(ord.CustomerId AS VARCHAR(20)))` : `'Cliente DW'`} AS ClienteNome,
+            ${tSeller && schema.hasCol(tSales, 'SellerId') ? `COALESCE(s2.Name, 'Carteira')` : `'Carteira'`} AS VendedorNome,
+            'Pedido Faturado (PF)' AS StatusOperacao,
+            COUNT(oi.ProductId) AS QtdItens,
+            ISNULL(SUM(${salesItemNumExpr}), 0) AS ValorBruto,
+            ISNULL(SUM(${salesItemNumExpr}), 0) AS ValorLiquido
+          FROM ${tSales} ord
+          INNER JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}
+          ${tCust && schema.hasCol(tSales, 'CustomerId') ? `LEFT JOIN ${tCust} c2 ON c2.Id = ord.CustomerId` : ''}
+          ${tSeller && schema.hasCol(tSales, 'SellerId') ? `LEFT JOIN ${tSeller} s2 ON s2.Id = ord.SellerId` : ''}
+          WHERE {{ENT_ORD}}
+            AND ord.ClosingDate IS NOT NULL
+            AND CAST(ord.ClosingDate AS DATE) BETWEEN @StartDate AND @EndDate
+            AND NOT EXISTS (
+              SELECT 1 FROM ${tInv} inv2
+              WHERE CAST(inv2.SourceId AS VARCHAR(40)) = CAST(ord.${salesIdCol} AS VARCHAR(40))
+            )
+          GROUP BY ord.${salesIdCol}, ord.ClosingDate
+            ${tCust && schema.hasCol(tSales, 'CustomerId') ? `, ord.CustomerId, c2.TradeName, c2.Name` : ''}
+            ${tSeller && schema.hasCol(tSales, 'SellerId') ? `, ord.SellerId, s2.Name` : ''}
+          ` : ''}
+        ) AS Unificado
         ORDER BY ValorBruto DESC
       ` : null),
 
@@ -952,6 +985,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const colsResumo = [
       tInv ? `${tInv}[${schema.getColsList(tInv).join(',')}]` : '',
       tSalesItem ? `${tSalesItem}[${schema.getColsList(tSalesItem).join(',')}]` : '',
+      tPurItem ? `${tPurItem}[${schema.getColsList(tPurItem).join(',')}]` : '',
       tStock ? `${tStock}[${schema.getColsList(tStock).join(',')}]` : ''
     ].filter(Boolean).join(' ; ');
 

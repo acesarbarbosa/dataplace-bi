@@ -332,10 +332,10 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2">Cliente / Vendedor</th>
-                  <th class="py-2 text-right">Faturamento</th>
-                  <th class="py-2 text-right">Share</th>
-                  <th class="py-2 text-right">Margem</th>
+                  <th onclick="sortTableData('topClientes', 'cliente')" class="py-2 cursor-pointer hover:text-blue-950 select-none">Cliente / Vendedor <span class="sort-ind" data-tbl="topClientes" data-col="cliente"></span></th>
+                  <th onclick="sortTableData('topClientes', 'faturamento')" class="py-2 text-right cursor-pointer hover:text-blue-950 select-none">Faturamento <span class="sort-ind" data-tbl="topClientes" data-col="faturamento"></span></th>
+                  <th onclick="sortTableData('topClientes', 'share')" class="py-2 text-right cursor-pointer hover:text-blue-950 select-none">Share <span class="sort-ind" data-tbl="topClientes" data-col="share"></span></th>
+                  <th onclick="sortTableData('topClientes', 'margem')" class="py-2 text-right cursor-pointer hover:text-blue-950 select-none">Margem <span class="sort-ind" data-tbl="topClientes" data-col="margem"></span></th>
                 </tr>
               </thead>
               <tbody id="topClientsBody" class="divide-y divide-slate-100"></tbody>
@@ -350,8 +350,8 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2">Cliente / Cidade</th>
-                  <th class="py-2 text-right">Última Compra</th>
+                  <th onclick="sortTableData('inativos', 'cliente')" class="py-2 cursor-pointer hover:text-blue-950 select-none">Cliente / Cidade <span class="sort-ind" data-tbl="inativos" data-col="cliente"></span></th>
+                  <th onclick="sortTableData('inativos', 'dias')" class="py-2 text-right cursor-pointer hover:text-blue-950 select-none">Última Compra <span class="sort-ind" data-tbl="inativos" data-col="dias"></span></th>
                   <th class="py-2 text-right">Ação</th>
                 </tr>
               </thead>
@@ -369,7 +369,7 @@
               <h3 class="text-base font-bold text-slate-900">Detalhamento de Notas & Pedidos Faturados no Período</h3>
               <span id="invoiceAuditCountBadge" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-900 border border-blue-200 text-[11px] font-bold">0 documentos</span>
             </div>
-            <p class="text-xs text-slate-500">Conferência linha a linha com o relatório de faturamento do Dataplace ERP</p>
+            <p class="text-xs text-slate-500">Conferência linha a linha com o relatório de faturamento do Dataplace ERP (clique no cabeçalho para ordenar)</p>
           </div>
           <div class="flex items-center gap-2">
             <input id="invoiceAuditSearch" type="text" oninput="renderInvoiceAuditTable()" placeholder="Buscar NF, Pedido (PF), Cliente ou Vendedor..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 w-64" />
@@ -380,13 +380,13 @@
           <table class="w-full text-left border-collapse text-xs">
             <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
               <tr>
-                <th class="py-2.5 px-3">NF / Pedido (PF)</th>
-                <th class="py-2.5 px-3">Emissão</th>
-                <th class="py-2.5 px-3">Cliente</th>
-                <th class="py-2.5 px-3">Vendedor</th>
-                <th class="py-2.5 px-3 text-center">Itens</th>
-                <th class="py-2.5 px-3 text-right">Valor Bruto</th>
-                <th class="py-2.5 px-3 text-right">Valor Líquido</th>
+                <th onclick="sortTableData('detalheFaturamento', 'NumeroNota')" class="py-2.5 px-3 cursor-pointer hover:text-blue-950 select-none">NF / Pedido (PF) <span class="sort-ind" data-tbl="detalheFaturamento" data-col="NumeroNota"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'DataEmissao')" class="py-2.5 px-3 cursor-pointer hover:text-blue-950 select-none">Fechamento / Emissão <span class="sort-ind" data-tbl="detalheFaturamento" data-col="DataEmissao"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'ClienteNome')" class="py-2.5 px-3 cursor-pointer hover:text-blue-950 select-none">Cliente <span class="sort-ind" data-tbl="detalheFaturamento" data-col="ClienteNome"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'VendedorNome')" class="py-2.5 px-3 cursor-pointer hover:text-blue-950 select-none">Vendedor <span class="sort-ind" data-tbl="detalheFaturamento" data-col="VendedorNome"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'QtdItens')" class="py-2.5 px-3 text-center cursor-pointer hover:text-blue-950 select-none">Itens <span class="sort-ind" data-tbl="detalheFaturamento" data-col="QtdItens"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'ValorBruto')" class="py-2.5 px-3 text-right cursor-pointer hover:text-blue-950 select-none">Valor Bruto <span class="sort-ind" data-tbl="detalheFaturamento" data-col="ValorBruto"></span></th>
+                <th onclick="sortTableData('detalheFaturamento', 'ValorLiquido')" class="py-2.5 px-3 text-right cursor-pointer hover:text-blue-950 select-none">Valor Líquido <span class="sort-ind" data-tbl="detalheFaturamento" data-col="ValorLiquido"></span></th>
               </tr>
             </thead>
             <tbody id="invoiceAuditTableBody" class="divide-y divide-slate-100"></tbody>
@@ -635,10 +635,10 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2.5">Fornecedor</th>
-                  <th class="py-2.5 text-right">Volume Comprado</th>
-                  <th class="py-2.5 text-right">Lead Time</th>
-                  <th class="py-2.5 text-right">OTIF</th>
+                  <th onclick="sortTableData('fornecedores', 'nome')" class="py-2.5 cursor-pointer hover:text-blue-950 select-none">Fornecedor <span class="sort-ind" data-tbl="fornecedores" data-col="nome"></span></th>
+                  <th onclick="sortTableData('fornecedores', 'volume')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Volume Comprado <span class="sort-ind" data-tbl="fornecedores" data-col="volume"></span></th>
+                  <th onclick="sortTableData('fornecedores', 'lt')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Lead Time <span class="sort-ind" data-tbl="fornecedores" data-col="lt"></span></th>
+                  <th onclick="sortTableData('fornecedores', 'otif')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">OTIF <span class="sort-ind" data-tbl="fornecedores" data-col="otif"></span></th>
                 </tr>
               </thead>
               <tbody id="suppliersTableBody" class="divide-y divide-slate-100"></tbody>
@@ -653,10 +653,10 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th class="py-2.5">Item / Código</th>
-                  <th class="py-2.5 text-right">Qtd</th>
-                  <th class="py-2.5 text-right">Volume Total</th>
-                  <th class="py-2.5 text-right">Share</th>
+                  <th onclick="sortTableData('topItensComprados', 'nome')" class="py-2.5 cursor-pointer hover:text-blue-950 select-none">Item / Código <span class="sort-ind" data-tbl="topItensComprados" data-col="nome"></span></th>
+                  <th onclick="sortTableData('topItensComprados', 'qtd')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Qtd <span class="sort-ind" data-tbl="topItensComprados" data-col="qtd"></span></th>
+                  <th onclick="sortTableData('topItensComprados', 'volume')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Volume Total <span class="sort-ind" data-tbl="topItensComprados" data-col="volume"></span></th>
+                  <th onclick="sortTableData('topItensComprados', 'volume')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Share <span class="sort-ind" data-tbl="topItensComprados" data-col="volume"></span></th>
                 </tr>
               </thead>
               <tbody id="topPurchasedItemsBody" class="divide-y divide-slate-100"></tbody>
@@ -715,11 +715,11 @@
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2.5">Produto / Código</th>
-                <th class="py-2.5 text-right">Saldo Parado</th>
-                <th class="py-2.5 text-right">Custo Médio Unit.</th>
-                <th class="py-2.5 text-right">Custo Total Parado</th>
-                <th class="py-2.5 text-right">Tempo Sem Giro</th>
+                <th onclick="sortTableData('estoqueParados', 'nome')" class="py-2.5 cursor-pointer hover:text-blue-950 select-none">Produto / Código <span class="sort-ind" data-tbl="estoqueParados" data-col="nome"></span></th>
+                <th onclick="sortTableData('estoqueParados', 'saldo')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Saldo Parado <span class="sort-ind" data-tbl="estoqueParados" data-col="saldo"></span></th>
+                <th onclick="sortTableData('estoqueParados', 'custoMedio')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Custo Médio Unit. <span class="sort-ind" data-tbl="estoqueParados" data-col="custoMedio"></span></th>
+                <th onclick="sortTableData('estoqueParados', 'valorParado')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Custo Total Parado <span class="sort-ind" data-tbl="estoqueParados" data-col="valorParado"></span></th>
+                <th onclick="sortTableData('estoqueParados', 'diasSemGiro')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Tempo Sem Giro <span class="sort-ind" data-tbl="estoqueParados" data-col="diasSemGiro"></span></th>
                 <th class="py-2.5 text-right">Ação Comercial</th>
               </tr>
             </thead>
@@ -735,12 +735,12 @@
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2.5">Produto</th>
-                <th class="py-2.5 text-right">Saldo Atual</th>
-                <th class="py-2.5 text-right">Consumo/Dia</th>
-                <th class="py-2.5 text-right">Cobertura</th>
-                <th class="py-2.5">Fornecedor + Rápido</th>
-                <th class="py-2.5 text-right">Sugestão Compra</th>
+                <th onclick="sortTableData('estoqueItens', 'nome')" class="py-2.5 cursor-pointer hover:text-blue-950 select-none">Produto <span class="sort-ind" data-tbl="estoqueItens" data-col="nome"></span></th>
+                <th onclick="sortTableData('estoqueItens', 'saldo')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Saldo Atual <span class="sort-ind" data-tbl="estoqueItens" data-col="saldo"></span></th>
+                <th onclick="sortTableData('estoqueItens', 'consumo')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Consumo/Dia <span class="sort-ind" data-tbl="estoqueItens" data-col="consumo"></span></th>
+                <th onclick="sortTableData('estoqueItens', 'saldo')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Cobertura <span class="sort-ind" data-tbl="estoqueItens" data-col="saldo"></span></th>
+                <th onclick="sortTableData('estoqueItens', 'fornecedor')" class="py-2.5 cursor-pointer hover:text-blue-950 select-none">Fornecedor + Rápido <span class="sort-ind" data-tbl="estoqueItens" data-col="fornecedor"></span></th>
+                <th onclick="sortTableData('estoqueItens', 'sugestao')" class="py-2.5 text-right cursor-pointer hover:text-blue-950 select-none">Sugestão Compra <span class="sort-ind" data-tbl="estoqueItens" data-col="sugestao"></span></th>
                 <th class="py-2.5 text-right">Ação</th>
               </tr>
             </thead>
@@ -1507,25 +1507,44 @@
 
     let currentCompanyKey = 'CONSOLIDATED';
     let currentRoleKey = 'ADMIN';
-    let currentPeriodRange = {
-      preset: 'CURRENT_MONTH',
-      startDate: '2026-12-01',
-      endDate: '2026-12-31',
-      label: '01/12/2026 a 31/12/2026',
-      isCurrent: true,
-      factor: 1.0
-    };
+    const tableSortState = {};
 
-    const rolePolicies = {
-      ADMIN: { label: 'Diretor / Admin (100%)', allowedSellers: ['ALL'], canSeeCorporateTabs: true },
-      MANAGER: { label: 'Gerente: Equipe (Carlos + Fernanda)', allowedSellers: ['Carlos Eduardo (SP)', 'Fernanda Lima (PR)'], canSeeCorporateTabs: false },
-      SELLER: { label: 'Vendedor: Só Carlos Eduardo', allowedSellers: ['Carlos Eduardo (SP)'], canSeeCorporateTabs: false }
-    };
+    function sortTableData(tableKey, colKey) {
+      const prev = tableSortState[tableKey] || { col: null, dir: 'desc' };
+      const nextDir = (prev.col === colKey && prev.dir === 'desc') ? 'asc' : 'desc';
+      tableSortState[tableKey] = { col: colKey, dir: nextDir };
 
-    function formatIsoToBr(iso) {
-      if (!iso || !iso.includes('-')) return iso || '';
-      const [y, m, d] = iso.split('-');
-      return `${d}/${m}/${y}`;
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      let arr = null;
+      if (tableKey === 'detalheFaturamento') arr = data.vendas.detalheFaturamento;
+      else if (tableKey === 'topClientes') arr = data.vendas.topClientes;
+      else if (tableKey === 'inativos') arr = data.vendas.inativos;
+      else if (tableKey === 'fornecedores') arr = data.compras.fornecedores;
+      else if (tableKey === 'topItensComprados') arr = data.compras.topItens;
+      else if (tableKey === 'estoqueParados') arr = data.estoque.parados;
+      else if (tableKey === 'estoqueItens') arr = data.estoque.itens;
+
+      if (Array.isArray(arr)) {
+        arr.sort((a, b) => {
+          const va = a[colKey];
+          const vb = b[colKey];
+          const na = Number(va);
+          const nb = Number(vb);
+          if (!Number.isNaN(na) && !Number.isNaN(nb) && va !== '' && vb !== '' && typeof va !== 'boolean') {
+            return nextDir === 'asc' ? na - nb : nb - na;
+          }
+          const sa = String(va || '').toLowerCase();
+          const sb = String(vb || '').toLowerCase();
+          return nextDir === 'asc' ? sa.localeCompare(sb, 'pt-BR') : sb.localeCompare(sa, 'pt-BR');
+        });
+      }
+
+      document.querySelectorAll(`.sort-ind[data-tbl="${tableKey}"]`).forEach(el => {
+        el.innerText = el.dataset.col === colKey ? (nextDir === 'asc' ? ' ▲' : ' ▼') : '';
+      });
+
+      if (tableKey === 'detalheFaturamento') renderInvoiceAuditTable();
+      else renderAll();
     }
 
     function toIsoDate(dt) {
