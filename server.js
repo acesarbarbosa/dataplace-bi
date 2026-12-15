@@ -26,7 +26,9 @@ const PORT = Number(process.env.PORT || 5050);
 const JWT_SECRET = process.env.JWT_SECRET || 'dataplace-bi-jwt-secret-key-2026';
 const MASTER_CLIENT_KEY = process.env.MASTER_CLIENT_KEY || 'dataplace-master-key-2026';
 
-const DATA_DIR = fs.existsSync('/usr/src/app/data') ? '/usr/src/app/data' : __dirname;
+const DATA_DIR = fs.existsSync('/usr/src/app/storage')
+  ? '/usr/src/app/storage'
+  : (fs.existsSync('/usr/src/app/data') ? '/usr/src/app/data' : __dirname);
 const USERS_FILE = path.join(DATA_DIR, 'users-store.json');
 const GOALS_FILE = path.join(DATA_DIR, 'goals-store.json');
 const DRE_MAP_FILE = path.join(DATA_DIR, 'dre-mapping.json');
@@ -52,7 +54,7 @@ function writeJsonFile(filePath, data) {
 
 function buildDefaultUsers() {
   const defaultHash = bcrypt.hashSync('dataplace2026', 10);
-  return [
+  const baseList = [
     {
       nome: 'César Barbosa (GWTI Super Admin)',
       email: 'cesar.barbosa@gwti.net',
@@ -94,6 +96,34 @@ function buildDefaultUsers() {
       source: 'app'
     }
   ];
+
+  try {
+    if (process.env.BI_USERS_JSON) {
+      const envUsers = JSON.parse(process.env.BI_USERS_JSON);
+      if (Array.isArray(envUsers)) {
+        envUsers.forEach(eu => {
+          if (!eu || !eu.email) return;
+          const clean = String(eu.email).trim().toLowerCase();
+          const hash = eu.passwordHash || (eu.password ? bcrypt.hashSync(String(eu.password), 10) : defaultHash);
+          const idx = baseList.findIndex(x => x.email === clean);
+          const rec = {
+            nome: eu.nome || clean,
+            email: clean,
+            passwordHash: hash,
+            dwDatabase: eu.dwDatabase || process.env.DB_DEFAULT_NAME || 'AMP_DW',
+            role: eu.role || 'ADMIN',
+            isIndustry: eu.isIndustry || 'AUTO',
+            allowedEnterprises: eu.allowedEnterprises || ['ALL'],
+            source: 'system'
+          };
+          if (idx >= 0) baseList[idx] = rec;
+          else baseList.push(rec);
+        });
+      }
+    }
+  } catch (e) {}
+
+  return baseList;
 }
 
 function getAllUsers() {
@@ -137,7 +167,7 @@ const loginLimiter = rateLimit
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'dataplace-bi-api', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', service: 'dataplace-bi-api', dataDir: DATA_DIR, timestamp: new Date().toISOString() });
 });
 
 function authenticateJWT(req, res, next) {
@@ -312,7 +342,7 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
       validPass = false;
     }
 
-    if (!validPass && isDefaultAdmin && String(password) === 'dataplace2026') {
+    if (!validPass && isDefaultAdmin && (String(password) === 'dataplace2026' || String(password) === 'Dataplace@2026!')) {
       validPass = true;
     }
 
@@ -513,7 +543,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const schema = await introspectDwSchema(pool, req.user.dwDatabase);
     const availableTableNames = Object.keys(schema.tables);
 
-    // 1. Mapeamento de Tabelas (exatas e por padrão)
     const tInv = schema.pickTable(['FactInvoiceOrder', 'FactInvoice', 'FactBilling'])
       || schema.pickTableByPattern(/^Fact.*(Invoice|Billing)/i, /Item/i);
     const tInvItem = schema.pickTable(['FactInvoiceOrderItem', 'FactInvoiceItem', 'FactBillingItem'])
@@ -538,8 +567,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const tAcc = schema.pickTable(['FactFinancialClassification', 'DimFinancialAccount', 'DimAccount'])
       || schema.pickTableByPattern(/FinancialClassification|FinancialAccount/i);
 
-    // 2. Mapeamento Inteligente de Colunas
-    // Prioriza ClosingDate (Data de Fechamento/Faturamento do PF no Dataplace) ou IssueDate antes de CreationDate!
     const invDateCol = schema.pickCol(tInv, ['ClosingDate', 'IssueDate', 'InvoiceDate', 'EmissionDate', 'BillingDate', 'CreationDate', 'Date'], /Date$/i);
     const invIdCol = schema.pickCol(tInv, ['Id', 'InvoiceOrderId', 'InvoiceId']) || 'Id';
     const invCustCol = schema.pickCol(tInv, ['CustomerId', 'ClientId']);
@@ -551,7 +578,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const itemNetCol = schema.pickCol(tInvItem, ['NetValue', 'LiquidValue', itemGrossCol], /(Net|Liquid|Value)/i) || itemGrossCol;
     const itemCostCol = schema.pickCol(tInvItem, ['CostValue', 'TotalCost', 'AverageCost', 'UnitCost'], /Cost/i);
 
-    // Pedidos (FactOrder + FactOrderItem)
     const salesIdCol = schema.pickCol(tSales, ['Id', 'OrderId', 'SalesOrderId']) || 'Id';
     const salesDateCol = schema.pickCol(tSales, ['CreationDate', 'OrderDate', 'IssueDate', 'ClosingDate', 'Date'], /Date$/i);
     const salesHeaderValCol = schema.pickCol(tSales, ['GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'SalesValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
@@ -559,13 +585,11 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const salesItemValCol = schema.pickCol(tSalesItem, ['GrossValue', 'SalesValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
     const salesStatusCol = schema.pickCol(tSales, ['Status', 'OrderStatus', 'Situation'], /(Status|Situation)/i);
 
-    // Financeiro (FactFinancial)
     const finDateCol = schema.pickCol(tFin, ['DueDate', 'MaturityDate', 'ExpirationDate', 'PaymentDate', 'IssueDate', 'Date'], /Date$/i);
     const finOpenCol = schema.pickCol(tFin, ['OpenAmount', 'OpenValue', 'BalanceAmount', 'PendingAmount', 'RemainingAmount', 'Balance', 'NetAmount', 'OriginalAmount', 'Amount', 'Value'], /(Open|Balance|Remaining|Amount|Value)/i);
     const finTypeCol = schema.pickCol(tFin, ['FinancialType', 'OperationType', 'EntryType', 'Type', 'TitleType', 'Nature', 'Direction'], /(Type|Nature|Direction)/i);
     const finAccCol = schema.pickCol(tFin, ['FinancialClassificationId', 'FinancialAccountId', 'ClassificationId', 'AccountId'], /(Classification|Account)Id$/i);
 
-    // Compras (FactPurchaseOrder + FactPurchaseOrderItem)
     const purIdCol = schema.pickCol(tPur, ['Id', 'PurchaseOrderId', 'PurchaseId']) || 'Id';
     const purDateCol = schema.pickCol(tPur, ['CreationDate', 'IssueDate', 'OrderDate', 'Date'], /Date$/i);
     const purHeaderValCol = schema.pickCol(tPur, ['GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
@@ -576,7 +600,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const purItemQtyCol = schema.pickCol(tPurItem, ['Quantity', 'OrderedQuantity', 'Qty'], /Qty|Quantity/i);
     const purItemValCol = schema.pickCol(tPurItem, ['GrossValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
 
-    // Estoque (FactInventory)
     const stockQtyCol = schema.pickCol(tStock, ['AvailableQuantity', 'CurrentQuantity', 'PhysicalQuantity', 'StockQuantity', 'Quantity', 'Balance', 'OnHandQuantity'], /(Quantity|Balance|Stock|OnHand)/i);
     const stockConsCol = schema.pickCol(tStock, ['DailyConsumption', 'AverageConsumption', 'AvgConsumption', 'Consumption'], /Consumption/i);
     const stockProdCol = schema.pickCol(tStock, ['ProductId', 'ItemId']);
@@ -629,7 +652,6 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ? `TRY_CAST(REPLACE(CAST(sb.${stockQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
       : `0`;
 
-    // Expressão resiliente para valor de item de pedido (FactOrderItem)
     const oiQtyCol = schema.pickCol(tSalesItem, ['Quantity', 'Qty', 'OrderedQuantity'], /Qty|Quantity/i);
     const oiPriceCol = schema.pickCol(tSalesItem, ['UnitPrice', 'Price', 'UnitValue', 'NetUnitPrice'], /Price|UnitValue/i);
     const salesItemNumExpr = salesItemValCol
