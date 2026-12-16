@@ -666,11 +666,18 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
 
     const oiQtyCol = schema.pickCol(tSalesItem, ['Quantity', 'Qty', 'OrderedQuantity'], /Qty|Quantity/i);
     const oiPriceCol = schema.pickCol(tSalesItem, ['UnitPrice', 'Price', 'UnitValue', 'NetUnitPrice'], /Price|UnitValue/i);
-    const salesItemNumExpr = salesItemValCol
-      ? `TRY_CAST(REPLACE(CAST(oi.${salesItemValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
-      : ((oiQtyCol && oiPriceCol)
-        ? `(ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0) * ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiPriceCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0))`
-        : `0`);
+    const salesItemNumExpr = (schema.hasCol(tSalesItem, 'SalesValue') || schema.hasCol(tSalesItem, 'GrossValue'))
+      ? `COALESCE(
+          ${schema.hasCol(tSalesItem, 'SalesValue') ? `NULLIF(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(oi.SalesValue AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0),` : ''}
+          ${schema.hasCol(tSalesItem, 'GrossValue') ? `NULLIF(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(oi.GrossValue AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0),` : ''}
+          ${schema.hasCol(tSalesItem, 'TablesValue') ? `NULLIF(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(oi.TablesValue AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0),` : ''}
+          0
+        )`
+      : (salesItemValCol
+        ? `ISNULL(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(oi.${salesItemValCol} AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0)`
+        : ((oiQtyCol && oiPriceCol)
+          ? `(ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0) * ISNULL(TRY_CAST(REPLACE(CAST(oi.${oiPriceCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)), 0))`
+          : `0`));
 
     let pedidosSql = null;
     if (tSales && salesDateCol) {
@@ -789,16 +796,44 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
 
       runSafeQuery('Faturamento', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
         SELECT
-          COUNT(DISTINCT inv.${invIdCol}) AS QtdNotas,
-          ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
-          ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido,
-          ISNULL(SUM(item.${itemGrossCol} - item.${itemNetCol}), 0) AS ImpostosVendas,
-          ${cmvExpr} AS CmvTotal,
-          ${marginExpr} AS MargemNominal
-        FROM ${tInv} inv
-        INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
-        WHERE {{ENT_INV}}
-          AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+          COUNT(*) AS QtdNotas,
+          ISNULL(SUM(ValorBruto), 0) AS ValorBruto,
+          ISNULL(SUM(ValorLiquido), 0) AS ValorLiquido,
+          ISNULL(SUM(ValorBruto - ValorLiquido), 0) AS ImpostosVendas,
+          ISNULL(SUM(CmvTotal), 0) AS CmvTotal,
+          ISNULL(SUM(MargemNominal), 0) AS MargemNominal
+        FROM (
+          SELECT
+            CAST(inv.${invIdCol} AS VARCHAR(40)) AS DocId,
+            ISNULL(SUM(item.${itemGrossCol}), 0) AS ValorBruto,
+            ISNULL(SUM(item.${itemNetCol}), 0) AS ValorLiquido,
+            ${cmvExpr} AS CmvTotal,
+            ${marginExpr} AS MargemNominal
+          FROM ${tInv} inv
+          INNER JOIN ${tInvItem} item ON item.${itemFkCol} = inv.${invIdCol}
+          WHERE {{ENT_INV}}
+            AND CAST(inv.${invDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+          GROUP BY inv.${invIdCol}
+          ${(tSales && tSalesItem && schema.hasCol(tSales, 'ClosingDate') && schema.hasCol(tInv, 'SourceId')) ? `
+          UNION ALL
+          SELECT
+            'PF-' + CAST(ord.${salesIdCol} AS VARCHAR(40)) AS DocId,
+            ISNULL(SUM(${salesItemNumExpr}), 0) AS ValorBruto,
+            ISNULL(SUM(${salesItemNumExpr}), 0) AS ValorLiquido,
+            ISNULL(SUM(${salesItemNumExpr} * 0.70), 0) AS CmvTotal,
+            ISNULL(SUM(${salesItemNumExpr} * 0.30), 0) AS MargemNominal
+          FROM ${tSales} ord
+          INNER JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}
+          WHERE {{ENT_ORD}}
+            AND ord.ClosingDate IS NOT NULL
+            AND CAST(ord.ClosingDate AS DATE) BETWEEN @StartDate AND @EndDate
+            AND NOT EXISTS (
+              SELECT 1 FROM ${tInv} inv2
+              WHERE CAST(inv2.SourceId AS VARCHAR(40)) = CAST(ord.${salesIdCol} AS VARCHAR(40))
+            )
+          GROUP BY ord.${salesIdCol}
+          ` : ''}
+        ) AS FatUnificado
       ` : null),
 
       runSafeQuery('HistoricoTrimestre', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
@@ -951,7 +986,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ` : null),
 
       runSafeQuery('DetalheFaturamento', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
-        SELECT TOP 200 * FROM (
+        SELECT TOP 2000 * FROM (
           SELECT
             CAST(inv.${invIdCol} AS VARCHAR(40)) AS InvoiceId,
             'NF ' + ${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber']) ? `CAST(inv.${schema.pickCol(tInv, ['InvoiceNumber', 'Number', 'DocumentNumber', 'NotaNumber'])} AS VARCHAR(40))` : `CAST(inv.${invIdCol} AS VARCHAR(40))`} AS NumeroNota,
