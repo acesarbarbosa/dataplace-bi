@@ -557,6 +557,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       || schema.pickTableByPattern(/^Fact.*(Purchase|Buy)/i, /Item/i);
     const tPurItem = schema.pickTable(['FactPurchaseOrderItem', 'FactPurchaseItem', 'FactBuyOrderItem'])
       || schema.pickTableByPattern(/^Fact.*(Purchase|Buy).*Item/i);
+    const tReceiptItem = schema.pickTable(['FactGoodsReceiptItem', 'FactReceiptItem']);
     const tStock = schema.pickTable(['FactInventory', 'FactStockBalance', 'FactStock', 'FactProductBalance'])
       || schema.pickTableByPattern(/^Fact.*(Inventory|Stock|Balance)/i, /Movement/i);
 
@@ -585,22 +586,24 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const salesItemValCol = schema.pickCol(tSalesItem, ['GrossValue', 'SalesValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
     const salesStatusCol = schema.pickCol(tSales, ['Status', 'OrderStatus', 'Situation'], /(Status|Situation)/i);
 
-    const finDateCol = schema.pickCol(tFin, ['DueDate', 'MaturityDate', 'ExpirationDate', 'PaymentDate', 'IssueDate', 'Date'], /Date$/i);
-    const finOpenCol = schema.pickCol(tFin, ['OpenAmount', 'OpenValue', 'BalanceAmount', 'PendingAmount', 'RemainingAmount', 'Balance', 'NetAmount', 'OriginalAmount', 'Amount', 'Value'], /(Open|Balance|Remaining|Amount|Value)/i);
+    const finDateCol = schema.pickCol(tFin, ['DueDate', 'MaturityDate', 'ExpirationDate', 'IssueDate', 'Date'], /Date$/i);
+    const finPayDateCol = schema.pickCol(tFin, ['PaymentDate', 'SettlementDate', 'PaidDate']);
+    const finDocStatusCol = schema.pickCol(tFin, ['DocumentStatus', 'Status']);
+    const finOpenCol = schema.pickCol(tFin, ['OpenAmount', 'OpenValue', 'BalanceAmount', 'PendingAmount', 'RemainingAmount', 'Balance', 'NetAmount', 'TotalAmount', 'OriginalAmount', 'Amount', 'Value'], /(Open|Balance|Remaining|Amount|Value)/i);
     const finTypeCol = schema.pickCol(tFin, ['FinancialType', 'OperationType', 'EntryType', 'Type', 'TitleType', 'Nature', 'Direction'], /(Type|Nature|Direction)/i);
     const finAccCol = schema.pickCol(tFin, ['FinancialClassificationId', 'FinancialAccountId', 'ClassificationId', 'AccountId'], /(Classification|Account)Id$/i);
 
-    const purIdCol = schema.pickCol(tPur, ['Id', 'PurchaseOrderId', 'PurchaseId']) || 'Id';
-    const purDateCol = schema.pickCol(tPur, ['CreationDate', 'IssueDate', 'OrderDate', 'Date'], /Date$/i);
-    const purHeaderValCol = schema.pickCol(tPur, ['GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
+    const purIdCol = schema.pickCol(tPur, ['PurchaseOrderId', 'Id', 'PurchaseId']) || 'PurchaseOrderId';
+    const purDateCol = schema.pickCol(tPur, ['OrderDate', 'CreationDate', 'IssueDate', 'Date'], /Date$/i);
+    const purHeaderValCol = schema.pickCol(tPur, ['TotalAmount', 'GrossValue', 'TotalValue', 'OrderValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
     const purStatusCol = schema.pickCol(tPur, ['Status', 'OrderStatus', 'Situation'], /(Status|Situation)/i);
     const purSuppCol = schema.pickCol(tPur, ['SupplierId', 'ProviderId']);
     const purItemFkCol = schema.pickCol(tPurItem, ['PurchaseOrderId', 'PurchaseId', 'BuyOrderId', 'OrderId']) || 'PurchaseOrderId';
     const purItemProdCol = schema.pickCol(tPurItem, ['ProductId', 'ItemId']);
-    const purItemQtyCol = schema.pickCol(tPurItem, ['Quantity', 'OrderedQuantity', 'Qty'], /Qty|Quantity/i);
-    const purItemValCol = schema.pickCol(tPurItem, ['GrossValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
+    const purItemQtyCol = schema.pickCol(tPurItem, ['QuantityOrdered', 'Quantity', 'Qty'], /Qty|Quantity/i);
+    const purItemValCol = schema.pickCol(tPurItem, ['TotalAmount', 'GrossValue', 'TotalValue', 'NetValue', 'Value', 'Amount'], /(Value|Amount|Total)/i);
 
-    const stockQtyCol = schema.pickCol(tStock, ['AvailableQuantity', 'CurrentQuantity', 'PhysicalQuantity', 'StockQuantity', 'Quantity', 'Balance', 'OnHandQuantity'], /(Quantity|Balance|Stock|OnHand)/i);
+    const stockQtyCol = schema.pickCol(tStock, ['AvailableStock', 'CurrentStock', 'AvailableQuantity', 'CurrentQuantity', 'PhysicalQuantity', 'StockQuantity', 'Quantity', 'Balance'], /(Quantity|Balance|Stock|OnHand)/i);
     const stockConsCol = schema.pickCol(tStock, ['DailyConsumption', 'AverageConsumption', 'AvgConsumption', 'Consumption'], /Consumption/i);
     const stockProdCol = schema.pickCol(tStock, ['ProductId', 'ItemId']);
     const stockAvgCostCol = schema.pickCol(tStock, ['AverageCost', 'UnitCost', 'CostValue', 'LastCost', 'Cost'], /Cost/i);
@@ -644,13 +647,22 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       ? `ISNULL(SUM(item.${itemCostCol}), 0)`
       : `ISNULL(SUM(item.${itemNetCol} * 0.70), 0)`;
 
+    const stockQtyNumExpr = (schema.hasCol(tStock, 'AvailableStock') && schema.hasCol(tStock, 'CurrentStock'))
+      ? `COALESCE(
+          NULLIF(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(sb.AvailableStock AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0),
+          TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(sb.CurrentStock AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)),
+          0
+        )`
+      : (stockQtyCol ? `ISNULL(TRY_CAST(REPLACE(LTRIM(RTRIM(CAST(sb.${stockQtyCol} AS VARCHAR(50)))), ',', '.') AS DECIMAL(18,4)), 0)` : `0`);
+
+    const receiptCostCol = schema.pickCol(tReceiptItem, ['UnitCost', 'UnitAmount', 'UnitPrice', 'AverageCost'], /Cost|Amount|Price/i);
     const avgCostSqlExpr = stockAvgCostCol
       ? `ISNULL(AVG(TRY_CAST(REPLACE(CAST(sb.${stockAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)`
-      : (prodAvgCostCol && tProd ? `ISNULL(MAX(TRY_CAST(REPLACE(CAST(p.${prodAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)` : `0`);
-
-    const stockQtyNumExpr = stockQtyCol
-      ? `TRY_CAST(REPLACE(CAST(sb.${stockQtyCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))`
-      : `0`;
+      : (prodAvgCostCol && tProd
+        ? `ISNULL(MAX(TRY_CAST(REPLACE(CAST(p.${prodAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0)`
+        : ((tReceiptItem && receiptCostCol)
+          ? `ISNULL((SELECT TOP 1 TRY_CAST(REPLACE(CAST(gri.${receiptCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) FROM ${tReceiptItem} gri WHERE gri.ProductId = sb.${stockProdCol} AND TRY_CAST(REPLACE(CAST(gri.${receiptCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) > 0), 0)`
+          : `0`));
 
     const oiQtyCol = schema.pickCol(tSalesItem, ['Quantity', 'Qty', 'OrderedQuantity'], /Qty|Quantity/i);
     const oiPriceCol = schema.pickCol(tSalesItem, ['UnitPrice', 'Price', 'UnitValue', 'NetUnitPrice'], /Price|UnitValue/i);
@@ -749,6 +761,10 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         `;
       }
     }
+
+    const finOpenWhere = finPayDateCol
+      ? `AND ${finPayDateCol} IS NULL`
+      : (finDocStatusCol ? `AND CAST(${finDocStatusCol} AS VARCHAR(30)) NOT IN ('Paid', 'Baixado', 'Liquidado', 'Cancelado', 'Canceled', '2', '9')` : '');
 
     const [
       resPedidos,
@@ -849,14 +865,15 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       runSafeQuery('Financeiro', tFin, (tFin && finOpenCol) ? `
         SELECT
           ${finTypeCol ? `CAST(${finTypeCol} AS VARCHAR(50))` : `'Receber'`} AS FinancialType,
-          ISNULL(SUM(${finOpenCol}), 0) AS ValorAberto,
           ${finDateCol
-            ? `ISNULL(SUM(CASE WHEN CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE) THEN ${finOpenCol} ELSE 0 END), 0) AS ValorAtraso,
+            ? `ISNULL(SUM(CASE WHEN CAST(${finDateCol} AS DATE) BETWEEN @StartDate AND @EndDate THEN ${finOpenCol} ELSE 0 END), 0) AS ValorAberto,
+               ISNULL(SUM(CASE WHEN CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE) THEN ${finOpenCol} ELSE 0 END), 0) AS ValorAtraso,
                COUNT(CASE WHEN CAST(${finDateCol} AS DATE) < CAST(GETDATE() AS DATE) THEN 1 END) AS QtdAtraso`
-            : `0 AS ValorAtraso, 0 AS QtdAtraso`}
+            : `ISNULL(SUM(${finOpenCol}), 0) AS ValorAberto, 0 AS ValorAtraso, 0 AS QtdAtraso`}
         FROM ${tFin}
         WHERE {{ENT_FILTER}}
           AND ISNULL(${finOpenCol}, 0) > 0
+          ${finOpenWhere}
         ${finTypeCol ? `GROUP BY CAST(${finTypeCol} AS VARCHAR(50))` : ''}
       ` : null),
 
