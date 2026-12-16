@@ -198,7 +198,7 @@
       </button>
     </div>
 
-    <!-- Barra Global de Período (100% visível em qualquer tela) -->
+    <!-- Barra Global de Período -->
     <div class="bg-white border border-blue-200/90 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-xs text-slate-600">
         <span id="periodStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -1356,6 +1356,48 @@
     const fmtBRLDec = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
     const fmtPct = (val) => `${Number(val || 0).toFixed(1).replace('.', ',')}%`;
 
+    const rolePolicies = {
+      ADMIN: {
+        label: 'Diretor / Admin (100%)',
+        canSeeCorporateTabs: true,
+        allowedSellers: ['ALL']
+      },
+      MANAGER: {
+        label: 'Gerente: Equipe (Carlos + Fernanda)',
+        canSeeCorporateTabs: false,
+        allowedSellers: ['Carlos Eduardo (SP)', 'Fernanda Lima (PR)']
+      },
+      SELLER: {
+        label: 'Vendedor: Só Carlos Eduardo',
+        canSeeCorporateTabs: false,
+        allowedSellers: ['Carlos Eduardo (SP)']
+      }
+    };
+
+    function toIsoDate(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatIsoToBr(isoStr) {
+      if (!isoStr) return '';
+      const clean = String(isoStr).slice(0, 10);
+      const parts = clean.split('-');
+      if (parts.length !== 3) return clean;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    let currentPeriodRange = {
+      preset: 'CURRENT_MONTH',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      label: '01/12/2026 a 31/12/2026',
+      isCurrent: true,
+      factor: 1.0
+    };
+
     const demoConsolidated = {
       vendas: {
         emitidos: 1620000, emitidosQtd: 198,
@@ -1545,13 +1587,6 @@
 
       if (tableKey === 'detalheFaturamento') renderInvoiceAuditTable();
       else renderAll();
-    }
-
-    function toIsoDate(dt) {
-      const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const d = String(dt.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
     }
 
     function computePresetDates(preset) {
