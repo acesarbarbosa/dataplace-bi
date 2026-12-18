@@ -681,20 +681,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
 
     let pedidosSql = null;
     if (tSales && salesDateCol) {
-      if (salesHeaderValCol) {
-        pedidosSql = `
-          SELECT
-            COUNT(*) AS QtdEmitidos,
-            ISNULL(SUM(TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0) AS ValorEmitidos,
-            ${salesStatusCol
-              ? `COUNT(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN 1 END) AS QtdAberto,
-                 ISNULL(SUM(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) ELSE 0 END), 0) AS ValorAberto`
-              : `0 AS QtdAberto, 0 AS ValorAberto`}
-          FROM ${tSales}
-          WHERE {{ENT_FILTER}}
-            AND CAST(${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
-        `;
-      } else if (tSalesItem) {
+      if (tSalesItem) {
         pedidosSql = `
           SELECT
             COUNT(DISTINCT ord.${salesIdCol}) AS QtdEmitidos,
@@ -707,6 +694,51 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           LEFT JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}
           WHERE {{ENT_ORD}}
             AND CAST(ord.${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+        `;
+      } else if (salesHeaderValCol) {
+        pedidosSql = `
+          SELECT
+            COUNT(*) AS QtdEmitidos,
+            ISNULL(SUM(TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0) AS ValorEmitidos,
+            ${salesStatusCol
+              ? `COUNT(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN 1 END) AS QtdAberto,
+                 ISNULL(SUM(CASE WHEN TRY_CAST(${salesStatusCol} AS INT) IN (0, 1) OR CAST(${salesStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN TRY_CAST(REPLACE(CAST(${salesHeaderValCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) ELSE 0 END), 0) AS ValorAberto`
+              : `0 AS QtdAberto, 0 AS ValorAberto`}
+          FROM ${tSales}
+          WHERE {{ENT_FILTER}}
+            AND CAST(${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+        `;
+      }
+    }
+
+    const purNotCanceledWhere = purStatusCol
+      ? `AND CAST(${purStatusCol} AS VARCHAR(30)) NOT IN ('Canceled', 'Cancelado', 'Excluded', 'Excluido', '9')`
+      : '';
+
+    let comprasResumoSql = null;
+    if (tPur && purDateCol) {
+      if (purHeaderValCol) {
+        comprasResumoSql = `
+          SELECT
+            ISNULL(SUM(CASE WHEN CAST(${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate THEN ${purHeaderValCol} ELSE 0 END), 0) AS VolumePeriodo,
+            ${purStatusCol
+              ? `ISNULL(SUM(CASE WHEN TRY_CAST(${purStatusCol} AS INT) IN (0, 1) OR CAST(${purStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN ${purHeaderValCol} ELSE 0 END), 0) AS VolumeAberto`
+              : `0 AS VolumeAberto`}
+          FROM ${tPur}
+          WHERE {{ENT_FILTER}}
+            ${purNotCanceledWhere}
+        `;
+      } else if (tPurItem && purItemValCol) {
+        comprasResumoSql = `
+          SELECT
+            ISNULL(SUM(CASE WHEN CAST(po.${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate THEN poi.${purItemValCol} ELSE 0 END), 0) AS VolumePeriodo,
+            ${purStatusCol
+              ? `ISNULL(SUM(CASE WHEN TRY_CAST(po.${purStatusCol} AS INT) IN (0, 1) OR CAST(po.${purStatusCol} AS VARCHAR(30)) IN ('Open', 'Pending', 'Aberto', 'Pendente') THEN poi.${purItemValCol} ELSE 0 END), 0) AS VolumeAberto`
+              : `0 AS VolumeAberto`}
+          FROM ${tPur} po
+          INNER JOIN ${tPurItem} poi ON poi.${purItemFkCol} = po.${purIdCol}
+          WHERE {{ENT_PO}}
+            ${purNotCanceledWhere.replace(new RegExp(purStatusCol, 'g'), `po.${purStatusCol}`)}
         `;
       }
     }
@@ -766,12 +798,11 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           GROUP BY po.${purSuppCol}${tSupp ? ', sup.TradeName, sup.Name' : ''}
           ORDER BY VolumeComprado DESC
         `;
-      }
-    }
-
-    const finOpenWhere = finPayDateCol
-      ? `AND ${finPayDateCol} IS NULL`
-      : (finDocStatusCol ? `AND CAST(${finDocStatusCol} AS VARCHAR(30)) NOT IN ('Paid', 'Baixado', 'Liquidado', 'Cancelado', 'Canceled', '2', '9')` : '');
+    const finOpenWhere = [
+      finPayDateCol ? `AND ${finPayDateCol} IS NULL` : '',
+      finDocStatusCol ? `AND CAST(${finDocStatusCol} AS VARCHAR(30)) NOT IN ('Paid', 'Baixado', 'Liquidado', 'Cancelado', 'Canceled', 'Estornado', '2', '9')` : '',
+      schema.hasCol(tFin, 'IsProvisional') ? `AND ISNULL(IsProvisional, 0) = 0` : ''
+    ].filter(Boolean).join(' ');
 
     const [
       resPedidos,
@@ -787,6 +818,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resTopItensComprados,
       resEstoque,
       resEstoqueParado,
+      resEstoqueTotal,
       resDetalheFaturamento,
       resUltimoPeriodo,
       resIndustryCheck,
@@ -975,14 +1007,14 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         ${(tInv && tInvItem && itemProdCol) ? `
           LEFT JOIN ${tInvItem} item ON item.${itemProdCol} = sb.${stockProdCol}
           LEFT JOIN ${tInv} inv ON inv.${invIdCol} = item.${itemFkCol}
-        ` : ''}
+      runSafeQuery('EstoqueTotal', tStock, (tStock && stockProdCol && stockQtyCol) ? `
+        SELECT
+          COUNT(DISTINCT sb.${stockProdCol}) AS TotalSkus,
+          ISNULL(SUM(${stockQtyNumExpr}), 0) AS TotalUnidades,
+          ISNULL(SUM(CASE WHEN (${stockQtyNumExpr}) > 0 THEN (${stockQtyNumExpr}) * (${avgCostSqlExpr}) ELSE 0 END), 0) AS ValorTotalEstoque
+        FROM ${tStock} sb
+        ${tProd ? `LEFT JOIN ${tProd} p ON p.Id = sb.${stockProdCol}` : ''}
         WHERE {{ENT_SB}}
-        GROUP BY sb.${stockProdCol}${tProd ? ', p.Name' : ''}
-        HAVING ISNULL(SUM(${stockQtyNumExpr}), 0) > 0
-          ${(tInv && tInvItem && invDateCol && itemProdCol)
-            ? `AND (MAX(inv.${invDateCol}) IS NULL OR DATEDIFF(DAY, MAX(inv.${invDateCol}), GETDATE()) >= 90)`
-            : (stockConsCol ? `AND ISNULL(AVG(TRY_CAST(REPLACE(CAST(sb.${stockConsCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4))), 0) <= 0.05` : ``)}
-        ORDER BY ValorImobilizadoCustoMedio DESC, EstoqueDisponivel DESC
       ` : null),
 
       runSafeQuery('DetalheFaturamento', tInv, (tInv && tInvItem && invDateCol && itemGrossCol) ? `
@@ -1070,6 +1102,7 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
     const fat = resFaturamento[0] || {};
     const ped = resPedidos[0] || {};
     const comp = resComprasResumo[0] || {};
+    const estTot = resEstoqueTotal[0] || {};
     const ultData = resUltimoPeriodo[0]?.UltimaData || null;
     const resBanco = resResumoBanco[0] || {};
 
@@ -1120,6 +1153,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           topItens: resTopItensComprados
         },
         estoque: {
+          valorTotal: Number(estTot.ValorTotalEstoque || 0),
+          totalSkus: Number(estTot.TotalSkus || 0),
+          totalUnidades: Number(estTot.TotalUnidades || 0),
           itens: resEstoque,
           parados: resEstoqueParado
         }

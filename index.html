@@ -824,7 +824,7 @@
             </div>
           </div>
           <div id="pcpOeePct" class="text-2xl font-bold text-emerald-700">0,0%</div>
-          <p class="text-xs text-slate-500 mt-1.5">Disponibilidade × Performance × Qualidade</p>
+          <p class="text-xs text-slate-500 mt-1.5">Disp. (92%) × Perf. (90%) × Qual. (96%)</p>
         </div>
 
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
@@ -852,12 +852,16 @@
         </div>
 
         <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base font-bold text-slate-900">Plano Mestre & Ordens de Produção (MPS / OPs)</h3>
               <p class="text-xs text-slate-500">Explosão de estrutura (BOM): Semi-Acabado (OP Filha) vs. Matéria-Prima (Compra)</p>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">Fila Ativa</span>
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-bold">
+              <button type="button" onclick="setPcpStatusFilter('ALL')" data-pcp-filter="ALL" class="pcp-filter-btn px-2.5 py-1 rounded-lg bg-blue-950 text-white transition">Todas</button>
+              <button type="button" onclick="setPcpStatusFilter('ACTIVE')" data-pcp-filter="ACTIVE" class="pcp-filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-200 transition">Ativas</button>
+              <button type="button" onclick="setPcpStatusFilter('DONE')" data-pcp-filter="DONE" class="pcp-filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-200 transition">Já Produzidas</button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -866,13 +870,63 @@
                   <th class="py-2.5">OP / Produto Acabado</th>
                   <th class="py-2.5 text-right">Qtd</th>
                   <th class="py-2.5">Centro / Etapa</th>
-                  <th class="py-2.5">Entrega</th>
+                  <th class="py-2.5">Entrega / Conclusão</th>
                   <th class="py-2.5 text-center">Status MRP</th>
                   <th class="py-2.5 text-right">Ação</th>
                 </tr>
               </thead>
               <tbody id="pcpOrdersTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Explicação Executiva do OEE (Disponibilidade × Performance × Qualidade) -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+              <i class="ph-bold ph-chart-donut text-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">Como funciona o OEE — Eficiência Global dos Equipamentos</h3>
+              <p class="text-xs text-slate-500">Fórmula padrão industrial: <strong>OEE = Disponibilidade × Performance × Qualidade</strong></p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+            Meta Classe Mundial: 85%+
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <strong class="text-blue-950">1. Disponibilidade</strong>
+              <span class="px-2 py-0.5 rounded-full bg-blue-950 text-white text-[10px] font-bold">92,0%</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              Mede quanto tempo a máquina <strong>realmente rodou</strong> em relação ao tempo programado no turno. Cai quando há <strong>paradas não planejadas, quebra de equipamento, falta de material ou setup demorado</strong>.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <strong class="text-indigo-950">2. Performance (Velocidade)</strong>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-900 text-white text-[10px] font-bold">90,0%</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              Mede se a fábrica está produzindo na <strong>velocidade nominal ideal</strong>. Cai quando ocorrem <strong>microparadas, redução de ritmo, gargalo entre centros de trabalho ou ciclo mais lento que o padrão</strong>.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <strong class="text-emerald-950">3. Qualidade</strong>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold">95,9%</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">
+              Mede a proporção de <strong>peças boas fabricadas logo na primeira vez</strong>. Cai quando há <strong>refugo, sucata, retrabalho ou perda de matéria-prima</strong> durante o processo.
+            </p>
           </div>
         </div>
       </div>
@@ -1538,6 +1592,18 @@
             bom: [
               { codigo: 'MP-1204', nome: 'Tarugo Aço Inox 304 Ø120mm', classe: 'MATERIA_PRIMA', nec: 160, saldo: 310, unidade: 'kg', origem: 'Aperam Inox (LT 7d)' }
             ]
+          },
+          {
+            op: 'OP-2026-0838', tipo: 'MTO', status: 'DONE', produto: 'Suporte Articulado Linha Pesada', cliente: 'Pedido #4890 • AutoPeças Mercosul', qtd: 60, qtdProduzida: 60, refugo: 1, centro: 'CT-03 Solda', entrega: '10/12/2026', mrpOk: true, faltaItem: '',
+            bom: [
+              { codigo: 'MP-1042', nome: 'Chapa Aço Carbono 1020 3mm', classe: 'MATERIA_PRIMA', nec: 120, saldo: 260, unidade: 'kg', origem: 'Consumida no apontamento' }
+            ]
+          },
+          {
+            op: 'OP-2026-0839', tipo: 'MTS', status: 'DONE', produto: 'Eixo Engrenado Ø40mm', cliente: 'Estoque Acabado (Reposição)', qtd: 100, qtdProduzida: 98, refugo: 2, centro: 'CT-02 Usinagem', entrega: '11/12/2026', mrpOk: true, faltaItem: '',
+            bom: [
+              { codigo: 'MP-1204', nome: 'Tarugo Aço Inox 304 Ø120mm', classe: 'MATERIA_PRIMA', nec: 200, saldo: 310, unidade: 'kg', origem: 'Consumida no apontamento' }
+            ]
           }
         ]
       }
@@ -1981,7 +2047,7 @@
       const btn = document.getElementById('tabBtnProducao');
       const policy = rolePolicies[currentRoleKey] || rolePolicies.ADMIN;
       if (!btn) return;
-      if (!policy.canSeeCorporateTabs || !liveApiState.isIndustry) {
+      if (!policy.canSeeCorporateTabs) {
         btn.style.display = 'none';
         const prodSec = document.getElementById('tab-producao');
         if (prodSec && !prodSec.classList.contains('hidden')) {
@@ -2222,15 +2288,18 @@
       liveApiState.enabled = false;
       liveApiState.token = null;
       liveApiState.userEmail = null;
+      liveApiState.isIndustry = true;
       sessionStorage.removeItem('dp_bi_session');
       updateUsersManagerVisibility();
+      applyIndustryTabVisibility();
       document.getElementById('loginOverlay').classList.add('hidden');
       const sel = document.getElementById('companySelector');
-      sel.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (Demo Offline)</option>`;
+      sel.innerHTML = `<option value="CONSOLIDATED">Consolidado Grupo (Demo Industrial + PCP)</option>`;
       currentCompanyKey = 'CONSOLIDATED';
       updateDwBadgeUI(false);
       renderAll();
-      showToast('Modo Demonstração Offline ativado.');
+      switchTab('producao');
+      showToast('Modo Demonstração com PCP/Produção ativado!');
     }
 
     function logoutSession() {
@@ -2474,10 +2543,9 @@
 
         const dreHybridRows = buildHybridDreRows(vApi, fApi.dre || []);
 
-        const valorTotalEstoqueReal = estoqueItensMapped.reduce((acc, i) => {
-          const unitCost = i.custoMedio > 0 ? i.custoMedio : 120;
-          return acc + (i.saldo * unitCost);
-        }, 0);
+        const valorTotalEstoqueReal = Number(eApi.valorTotal || 0) > 0
+          ? Number(eApi.valorTotal)
+          : estoqueItensMapped.reduce((acc, i) => acc + (i.saldo * (i.custoMedio > 0 ? i.custoMedio : 0)), 0);
 
         database[currentCompanyKey] = {
           vendas: {
@@ -2902,6 +2970,19 @@
     }
 
     let expandedPcpOrder = null;
+    let currentPcpStatusFilter = 'ALL';
+
+    function setPcpStatusFilter(filter) {
+      currentPcpStatusFilter = filter;
+      document.querySelectorAll('.pcp-filter-btn').forEach(btn => {
+        if (btn.dataset.pcpFilter === filter) {
+          btn.className = 'pcp-filter-btn px-2.5 py-1 rounded-lg bg-blue-950 text-white transition';
+        } else {
+          btn.className = 'pcp-filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-200 transition';
+        }
+      });
+      renderProducaoTab();
+    }
 
     function togglePcpBom(opCode) {
       expandedPcpOrder = expandedPcpOrder === opCode ? null : opCode;
@@ -2915,12 +2996,18 @@
       const horizonDays = Number(document.getElementById('pcpHorizonSelector')?.value || 15);
       const hFactor = horizonDays / 15;
 
-      const filteredOrders = pcp.ordens.filter(o => scenario === 'BOTH' || o.tipo === scenario);
-      const mtoCount = pcp.ordens.filter(o => o.tipo === 'MTO').length;
-      const mtsCount = pcp.ordens.filter(o => o.tipo === 'MTS').length;
+      const filteredOrders = pcp.ordens.filter(o => {
+        const matchScenario = scenario === 'BOTH' || o.tipo === scenario;
+        const isDone = o.status === 'DONE';
+        const matchStatus = currentPcpStatusFilter === 'ALL' || (currentPcpStatusFilter === 'DONE' ? isDone : !isDone);
+        return matchScenario && matchStatus;
+      });
+      const mtoCount = pcp.ordens.filter(o => o.tipo === 'MTO' && o.status !== 'DONE').length;
+      const mtsCount = pcp.ordens.filter(o => o.tipo === 'MTS' && o.status !== 'DONE').length;
+      const doneCount = pcp.ordens.filter(o => o.status === 'DONE').length;
 
       const scenarioLabelMap = {
-        BOTH: `Calculando MRP para <strong>Pedidos Confirmados (MTO: ${mtoCount} OPs)</strong> + <strong>Produção para Estoque (MTS: ${mtsCount} OPs)</strong>`,
+        BOTH: `Calculando MRP para <strong>Pedidos Confirmados (MTO: ${mtoCount} OPs)</strong> + <strong>Produção para Estoque (MTS: ${mtsCount} OPs)</strong> • <span class="text-emerald-300 font-semibold">${doneCount} já produzidas</span>`,
         MTO: `Calculando MRP exclusivamente sobre <strong>Pedidos de Venda Confirmados (MTO: ${mtoCount} OPs)</strong>`,
         MTS: `Calculando MRP exclusivamente sobre <strong>Reposição de Estoque Mínimo / Ponto de Pedido (MTS: ${mtsCount} OPs)</strong>`
       };
@@ -2974,17 +3061,22 @@
       if (tbody) {
         tbody.innerHTML = filteredOrders.map(o => {
           const isExpanded = expandedPcpOrder === o.op;
+          const isDone = o.status === 'DONE';
           const tipoBadge = o.tipo === 'MTO'
             ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-950 font-bold text-[10px]">MTO • Pedido</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 font-bold text-[10px]">MTS • Estoque</span>`;
 
-          const statusBadge = o.mrpOk
-            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">MRP OK</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10px]">Déficit BOM</span>`;
+          const statusBadge = isDone
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-[10px]">Produzida ✓</span>`
+            : (o.mrpOk
+              ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">MRP OK</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10px]">Déficit BOM</span>`);
 
-          const actionBtn = o.mrpOk
-            ? `<button onclick="showToast('OP ${o.op} liberada para apontamento fabril!')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">Liberar OP</button>`
-            : `<button onclick="showToast('OP Filha (Semi-Acabado) e RC de Matéria-Prima geradas para ${o.op}!')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]">Gerar OP Filha / RC</button>`;
+          const actionBtn = isDone
+            ? `<button onclick="showToast('OP ${o.op}: ${o.qtdProduzida || o.qtd} un concluídas (${o.refugo || 0} refugo)')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]">Ver Apont.</button>`
+            : (o.mrpOk
+              ? `<button onclick="showToast('OP ${o.op} liberada para apontamento fabril!')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">Liberar OP</button>`
+              : `<button onclick="showToast('OP Filha (Semi-Acabado) e RC de Matéria-Prima geradas para ${o.op}!')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]">Gerar OP Filha / RC</button>`);
 
           const bomRowsHtml = (o.bom || []).map(item => {
             const deficit = Math.max(0, item.nec - item.saldo);
