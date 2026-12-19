@@ -171,6 +171,41 @@ const loginLimiter = rateLimit
     })
   : (req, res, next) => next();
 
+// Proteção contra ataque distribuído (troca de IP) por e-mail
+const EMAIL_FAIL_WINDOW_MS = 15 * 60 * 1000;
+const EMAIL_FAIL_MAX_ATTEMPTS = 5;
+const failedLoginByEmail = new Map();
+
+function checkEmailLockout(email) {
+  const rec = failedLoginByEmail.get(email);
+  if (!rec) return { locked: false };
+  const now = Date.now();
+  if (now - rec.firstAttemptAt > EMAIL_FAIL_WINDOW_MS) {
+    failedLoginByEmail.delete(email);
+    return { locked: false };
+  }
+  if (rec.count >= EMAIL_FAIL_MAX_ATTEMPTS) {
+    const minutesLeft = Math.max(1, Math.ceil((EMAIL_FAIL_WINDOW_MS - (now - rec.firstAttemptAt)) / 60000));
+    return { locked: true, minutesLeft };
+  }
+  return { locked: false };
+}
+
+function registerEmailFailure(email) {
+  const now = Date.now();
+  const rec = failedLoginByEmail.get(email);
+  if (!rec || now - rec.firstAttemptAt > EMAIL_FAIL_WINDOW_MS) {
+    failedLoginByEmail.set(email, { count: 1, firstAttemptAt: now });
+  } else {
+    rec.count += 1;
+    failedLoginByEmail.set(email, rec);
+  }
+}
+
+function clearEmailFailures(email) {
+  failedLoginByEmail.delete(email);
+}
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
@@ -328,10 +363,20 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
       return res.status(400).json({ sucesso: false, erro: 'Informe e-mail e senha.' });
     }
     const cleanEmail = String(email).trim().toLowerCase();
+
+    const lock = checkEmailLockout(cleanEmail);
+    if (lock.locked) {
+      return res.status(429).json({
+        sucesso: false,
+        erro: `Conta temporariamente bloqueada por excesso de tentativas. Tente novamente em ${lock.minutesLeft} min.`
+      });
+    }
+
     const users = getAllUsers();
     const user = users.find(u => String(u.email || '').trim().toLowerCase() === cleanEmail);
 
     if (!user) {
+      registerEmailFailure(cleanEmail);
       return res.status(401).json({ sucesso: false, erro: 'Credenciais inválidas.' });
     }
 
@@ -343,30 +388,11 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
     }
 
     if (!validPass) {
+      registerEmailFailure(cleanEmail);
       return res.status(401).json({ sucesso: false, erro: 'Credenciais inválidas.' });
     }
 
-    const isDefaultAdmin = [
-      'cesar.barbosa@gwti.net',
-      'cesar.barbosa@dataplace.com.br',
-      'bi@amp.com.br',
-      'bi@regatec.com.br'
-    ].includes(cleanEmail);
-
-    let validPass = false;
-    try {
-      validPass = await bcrypt.compare(String(password), user.passwordHash);
-    } catch (e) {
-      validPass = false;
-    }
-
-    if (!validPass && isDefaultAdmin && (String(password) === 'dataplace2026' || String(password) === 'Dataplace@2026!')) {
-      validPass = true;
-    }
-
-    if (!validPass) {
-      return res.status(401).json({ sucesso: false, erro: 'Senha inválida.' });
-    }
+    clearEmailFailures(cleanEmail);
 
     const payload = {
       email: user.email,
