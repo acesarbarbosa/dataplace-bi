@@ -53,7 +53,8 @@ function writeJsonFile(filePath, data) {
 }
 
 function buildDefaultUsers() {
-  const defaultHash = bcrypt.hashSync('dataplace2026', 10);
+  const initialPass = process.env.INITIAL_ADMIN_PASSWORD || require('crypto').randomBytes(16).toString('hex');
+  const defaultHash = bcrypt.hashSync(initialPass, 12);
   const baseList = [
     {
       nome: 'César Barbosa (GWTI Super Admin)',
@@ -161,7 +162,13 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' }));
 
 const loginLimiter = rateLimit
-  ? rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false })
+  ? rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 5,
+      message: { sucesso: false, erro: 'Muitas tentativas de login. Aguarde 15 minutos e tente novamente.' },
+      standardHeaders: true,
+      legacyHeaders: false
+    })
   : (req, res, next) => next();
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -325,7 +332,18 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
     const user = users.find(u => String(u.email || '').trim().toLowerCase() === cleanEmail);
 
     if (!user) {
-      return res.status(401).json({ sucesso: false, erro: 'Usuário não encontrado.' });
+      return res.status(401).json({ sucesso: false, erro: 'Credenciais inválidas.' });
+    }
+
+    let validPass = false;
+    try {
+      validPass = await bcrypt.compare(String(password), user.passwordHash);
+    } catch (e) {
+      validPass = false;
+    }
+
+    if (!validPass) {
+      return res.status(401).json({ sucesso: false, erro: 'Credenciais inválidas.' });
     }
 
     const isDefaultAdmin = [
