@@ -797,6 +797,9 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
       resEstoqueParado,
       resEstoqueTotal,
       resDetalheFaturamento,
+      resDetalhePedidos,
+      resDetalhePagar,
+      resDetalheCompras,
       resUltimoPeriodo,
       resIndustryCheck,
       resResumoBanco
@@ -996,9 +999,26 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
         SELECT
           COUNT(DISTINCT sb.${stockProdCol}) AS TotalSkus,
           ISNULL(SUM(${stockQtyNumExpr}), 0) AS TotalUnidades,
-          ISNULL(SUM(CASE WHEN (${stockQtyNumExpr}) > 0 THEN (${stockQtyNumExpr}) * (${avgCostSqlExpr}) ELSE 0 END), 0) AS ValorTotalEstoque
+          ISNULL(SUM(
+            CASE WHEN (${stockQtyNumExpr}) > 0
+              THEN (${stockQtyNumExpr}) * ISNULL(costInfo.UnitCost, 0)
+              ELSE 0
+            END
+          ), 0) AS ValorTotalEstoque
         FROM ${tStock} sb
         ${tProd ? `LEFT JOIN ${tProd} p ON p.Id = sb.${stockProdCol}` : ''}
+        OUTER APPLY (
+          ${stockAvgCostCol
+            ? `SELECT TRY_CAST(REPLACE(CAST(sb.${stockAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) AS UnitCost`
+            : (prodAvgCostCol && tProd
+              ? `SELECT TRY_CAST(REPLACE(CAST(p.${prodAvgCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) AS UnitCost`
+              : ((tReceiptItem && receiptCostCol)
+                ? `SELECT TOP 1 TRY_CAST(REPLACE(CAST(gri.${receiptCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) AS UnitCost
+                   FROM ${tReceiptItem} gri
+                   WHERE gri.ProductId = sb.${stockProdCol}
+                     AND TRY_CAST(REPLACE(CAST(gri.${receiptCostCol} AS VARCHAR(50)), ',', '.') AS DECIMAL(18,4)) > 0`
+                : `SELECT CAST(0 AS DECIMAL(18,4)) AS UnitCost`))}
+        ) costInfo
         WHERE {{ENT_SB}}
       ` : null),
 
@@ -1057,6 +1077,59 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           ` : ''}
         ) AS Unificado
         ORDER BY ValorBruto DESC
+      ` : null),
+
+      runSafeQuery('DetalhePedidos', tSales, (tSales && salesDateCol) ? `
+        SELECT TOP 500
+          CAST(ord.${salesIdCol} AS VARCHAR(40)) AS DocId,
+          CONVERT(VARCHAR(10), ord.${salesDateCol}, 23) AS DataDoc,
+          ${tCust && schema.hasCol(tSales, 'CustomerId') ? `COALESCE(c.TradeName, c.Name, 'Cliente #' + CAST(ord.CustomerId AS VARCHAR(20)))` : `'Cliente DW'`} AS Parceiro,
+          ${salesStatusCol ? `CAST(ord.${salesStatusCol} AS VARCHAR(40))` : `'N/D'`} AS StatusDoc,
+          ${tSalesItem ? `ISNULL(SUM(${salesItemNumExpr}), 0)` : (salesHeaderValCol ? `ISNULL(ord.${salesHeaderValCol}, 0)` : `0`)} AS Valor
+        FROM ${tSales} ord
+        ${tSalesItem ? `LEFT JOIN ${tSalesItem} oi ON oi.${salesItemFkCol} = ord.${salesIdCol}` : ''}
+        ${tCust && schema.hasCol(tSales, 'CustomerId') ? `LEFT JOIN ${tCust} c ON c.Id = ord.CustomerId` : ''}
+        WHERE {{ENT_ORD}}
+          AND CAST(ord.${salesDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+        GROUP BY ord.${salesIdCol}, ord.${salesDateCol}
+          ${tCust && schema.hasCol(tSales, 'CustomerId') ? `, ord.CustomerId, c.TradeName, c.Name` : ''}
+          ${salesStatusCol ? `, ord.${salesStatusCol}` : ''}
+          ${(!tSalesItem && salesHeaderValCol) ? `, ord.${salesHeaderValCol}` : ''}
+        ORDER BY Valor DESC
+      ` : null),
+
+      runSafeQuery('DetalhePagar', tFin, (tFin && finOpenCol && finDateCol && finTypeCol) ? `
+        SELECT TOP 500
+          CAST(${schema.pickCol(tFin, ['Id', 'DocumentNumber', 'TitleNumber']) || 'Id'} AS VARCHAR(40)) AS DocId,
+          CONVERT(VARCHAR(10), ${finDateCol}, 23) AS DataDoc,
+          ${schema.pickCol(tFin, ['Description', 'SupplierName', 'PartnerName', 'History']) ? `CAST(${schema.pickCol(tFin, ['Description', 'SupplierName', 'PartnerName', 'History'])} AS VARCHAR(120))` : `'Título a Pagar'`} AS Parceiro,
+          ${finDocStatusCol ? `CAST(${finDocStatusCol} AS VARCHAR(40))` : `'Aberto'`} AS StatusDoc,
+          ISNULL(${finOpenCol}, 0) AS Valor
+        FROM ${tFin}
+        WHERE {{ENT_FILTER}}
+          AND ISNULL(${finOpenCol}, 0) > 0
+          ${finOpenWhere}
+          AND CAST(${finDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+          AND LOWER(CAST(${finTypeCol} AS VARCHAR(50))) NOT LIKE '%receb%'
+          AND LOWER(CAST(${finTypeCol} AS VARCHAR(50))) NOT IN ('r', '1', 'c')
+        ORDER BY Valor DESC
+      ` : null),
+
+      runSafeQuery('DetalheCompras', tPur, (tPur && purDateCol) ? `
+        SELECT TOP 500
+          CAST(po.${purIdCol} AS VARCHAR(40)) AS DocId,
+          CONVERT(VARCHAR(10), po.${purDateCol}, 23) AS DataDoc,
+          ${tSupp && purSuppCol ? `COALESCE(sup.TradeName, sup.Name, 'Fornecedor #' + CAST(po.${purSuppCol} AS VARCHAR(20)))` : `'Fornecedor DW'`} AS Parceiro,
+          ${purStatusCol ? `CAST(po.${purStatusCol} AS VARCHAR(40))` : `'N/D'`} AS StatusDoc,
+          ${purHeaderValCol ? `ISNULL(po.${purHeaderValCol}, 0)` : ((tPurItem && purItemValCol) ? `ISNULL(SUM(poi.${purItemValCol}), 0)` : `0`)} AS Valor
+        FROM ${tPur} po
+        ${(!purHeaderValCol && tPurItem && purItemValCol) ? `INNER JOIN ${tPurItem} poi ON poi.${purItemFkCol} = po.${purIdCol}` : ''}
+        ${tSupp && purSuppCol ? `LEFT JOIN ${tSupp} sup ON sup.Id = po.${purSuppCol}` : ''}
+        WHERE {{ENT_PO}}
+          AND CAST(po.${purDateCol} AS DATE) BETWEEN @StartDate AND @EndDate
+          ${purNotCanceledWhere.replace(new RegExp(purStatusCol, 'g'), `po.${purStatusCol}`)}
+        ${(!purHeaderValCol && tPurItem && purItemValCol) ? `GROUP BY po.${purIdCol}, po.${purDateCol}${tSupp && purSuppCol ? `, po.${purSuppCol}, sup.TradeName, sup.Name` : ''}${purStatusCol ? `, po.${purStatusCol}` : ''}` : ''}
+        ORDER BY Valor DESC
       ` : null),
 
       runSafeQuery('UltimoPeriodo', tInv, (tInv && invDateCol) ? `
@@ -1125,17 +1198,20 @@ app.get('/api/dashboard', authenticateJWT, async (req, res) => {
           vendedores: resVendedores,
           topClientes: resTopClientes,
           inativos: resInativos,
-          detalheFaturamento: resDetalheFaturamento
+          detalheFaturamento: resDetalheFaturamento,
+          detalhePedidos: resDetalhePedidos
         },
         financeiro: {
           resumoAberto: resFinanceiro,
-          dre: resDre
+          dre: resDre,
+          detalhePagar: resDetalhePagar
         },
         compras: {
           mes: Number(comp.VolumePeriodo || 0),
           aberto: Number(comp.VolumeAberto || 0),
           fornecedores: resFornecedores,
-          topItens: resTopItensComprados
+          topItens: resTopItensComprados,
+          detalheCompras: resDetalheCompras
         },
         estoque: {
           valorTotal: Number(estTot.ValorTotalEstoque || 0),

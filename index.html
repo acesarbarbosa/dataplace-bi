@@ -241,7 +241,7 @@
     <!-- ====================================================================== -->
     <section id="tab-vendas" class="tab-section space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
+        <div onclick="openAuditModal('PEDIDOS')" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover cursor-pointer" title="Clique para auditar linha a linha os pedidos somados">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pedidos Emitidos</span>
             <div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
@@ -249,7 +249,7 @@
             </div>
           </div>
           <div id="kpiPedidosEmitidosValor" class="text-2xl font-bold text-slate-900">R$ 0</div>
-          <p id="kpiPedidosEmitidosQtd" class="text-xs text-slate-500 mt-1.5">0 pedidos no período</p>
+          <p id="kpiPedidosEmitidosQtd" class="text-xs text-slate-500 mt-1.5">0 pedidos no período • <span class="text-blue-900 font-semibold underline">Ver lista</span></p>
         </div>
 
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm card-hover">
@@ -478,10 +478,11 @@
           <div id="finReceberValor" class="text-2xl font-bold text-blue-950 mt-1">R$ 0</div>
           <p id="finReceberAtrasoSub" class="text-xs font-semibold text-rose-600 mt-1">Em atraso (vencido): R$ 0</p>
         </div>
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div onclick="openAuditModal('PAGAR')" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm cursor-pointer card-hover" title="Clique para auditar linha a linha o Contas a Pagar">
           <span class="text-xs font-bold uppercase text-slate-500">Contas a Pagar + OCs</span>
           <div id="finPagarValor" class="text-2xl font-bold text-rose-700 mt-1">R$ 0</div>
           <p id="finPagarAtrasoSub" class="text-xs font-semibold text-amber-700 mt-1">Pagar vencido: R$ 0</p>
+          <span class="text-[11px] font-bold text-blue-900 underline mt-1 block">Ver títulos</span>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Saldo Líquido Projetado</span>
@@ -610,10 +611,11 @@
     <!-- ====================================================================== -->
     <section id="tab-compras" class="tab-section hidden space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div onclick="openAuditModal('COMPRAS')" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm cursor-pointer card-hover" title="Clique para auditar as ordens de compra do período">
           <span class="text-xs font-bold uppercase text-slate-500">Volume de Compras no Período</span>
           <div id="compVolumeMes" class="text-2xl font-bold text-slate-900 mt-1">R$ 0</div>
           <p id="compAbertoResumo" class="text-xs text-amber-700 font-semibold mt-1">Em aberto (pendente): R$ 0</p>
+          <span class="text-[11px] font-bold text-blue-900 underline mt-1 block">Ver OCs somadas</span>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <span class="text-xs font-bold uppercase text-slate-500">Lead Time Médio Entrega</span>
@@ -1166,230 +1168,39 @@
   </main>
 
   <!-- ======================================================================== -->
-  <!-- MODAL: DATAPLACE AI COPILOT INTERATIVO (CRUZAMENTO DE DADOS REAL-TIME)   -->
+  <!-- MODAL: AUDITORIA DETALHADA (PEDIDOS / CONTAS A PAGAR / COMPRAS)          -->
   <!-- ======================================================================== -->
-  <div id="aiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+  <div id="auditListModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
       <div class="p-5 bg-blue-950 text-white flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-sparkle text-amber-300 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">Dataplace AI — Copilot Analítico Multi-Módulo</h3>
-            <p class="text-[11px] text-blue-200">Faça perguntas cruzando Vendas, Financeiro, Atrasos, Estoque, PCP e Reforma Tributária</p>
-          </div>
+        <div>
+          <h3 id="auditModalTitle" class="text-sm font-bold">Auditoria de Registros — BI × ERP</h3>
+          <p id="auditModalSubtitle" class="text-[11px] text-blue-200">Lista exata dos registros considerados pelo BI neste período</p>
         </div>
-        <button onclick="closeAiModal()" class="text-blue-200 hover:text-white">
+        <button onclick="closeAuditModal()" class="text-blue-200 hover:text-white">
           <i class="ph-bold ph-x text-lg"></i>
         </button>
       </div>
-
-      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5 shrink-0">
-        <button type="button" onclick="askAiSuggestion('Cruzar inadimplência e contas em atraso com saldo de caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          Inadimplência × Caixa
-        </button>
-        <button type="button" onclick="askAiSuggestion('Analisar o estoque parado sem giro e sugerir ações de liquidação para liberar caixa')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          Estoque Sem Giro × Caixa
-        </button>
-        <button type="button" onclick="askAiSuggestion('Qual vendedor tem maior faturamento e melhor margem?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          Vendedores × Margem
-        </button>
-        <button type="button" onclick="askAiSuggestion('Impacto líquido da Reforma Tributária cruzando vendas e compras')" class="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-300 text-[11px] font-semibold text-slate-700">
-          Vendas × Compras (IBS/CBS)
-        </button>
-      </div>
-
-      <div id="aiInsightsContent" class="p-5 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1"></div>
-
-      <form onsubmit="handleAiQuestionSubmit(event)" class="p-4 bg-slate-50 border-t border-slate-200 flex items-center gap-2 shrink-0">
-        <input id="aiQuestionInput" type="text" placeholder="Ex: Quanto temos parado em estoque sem giro pelo custo médio?" class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-900" />
-        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-          <i class="ph-bold ph-paper-plane-right"></i>
-          <span>Perguntar</span>
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ======================================================================== -->
-  <!-- MODAL: METAS POR VENDEDOR (SOMA = META GERAL DA EMPRESA)                 -->
-  <!-- ======================================================================== -->
-  <div id="goalsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-blue-950 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-target text-amber-300 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">Definição de Metas por Vendedor</h3>
-            <p id="goalsModalSubtitle" class="text-[11px] text-blue-200">A soma das metas individuais compõe a Meta Geral</p>
-          </div>
-        </div>
-        <button onclick="closeGoalsModal()" class="text-blue-200 hover:text-white">
-          <i class="ph-bold ph-x text-lg"></i>
-        </button>
-      </div>
-      <form onsubmit="saveSellerGoals(event)" class="p-5 space-y-4 text-xs">
-        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between">
-          <span class="font-bold text-blue-950">Meta Geral Consolidada da Equipe:</span>
-          <span id="goalsModalTotalCompany" class="text-base font-bold text-blue-950">R$ 0</span>
-        </div>
-
-        <div id="goalsInputsContainer" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeGoalsModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
-            <i class="ph-bold ph-floppy-disk"></i>
-            <span>Salvar Metas</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ======================================================================== -->
-  <!-- MODAL: CONEXÃO API PRODUÇÃO & DIAGNÓSTICO                                -->
-  <!-- ======================================================================== -->
-  <div id="dwModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-database text-emerald-400 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">Sessão Autenticada — Dataplace BI & Analytics</h3>
-            <p class="text-[11px] text-slate-400">Token JWT em memória (<code class="text-emerald-300">sessionStorage</code>) • Sem chaves no código-fonte</p>
-          </div>
-        </div>
-        <button onclick="closeDwModal()" class="text-slate-400 hover:text-white">
-          <i class="ph-bold ph-x text-lg"></i>
-        </button>
-      </div>
-      <div class="p-5 space-y-4 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Endpoint da API (Host):</label>
-            <input id="apiHostInput" type="text" value="https://bi.dataplace.com.br" readonly class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600" />
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Banco DW Vinculado ao Token:</label>
-            <input id="apiDwInput" type="text" value="AMP_DW" readonly class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600" />
-          </div>
-        </div>
-
-        <div id="apiConnectionStatusBox" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-700 font-medium" id="apiConnectionStatusText">Aguardando autenticação do usuário...</span>
-            <span id="apiTokenBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">Não autenticado</span>
-          </div>
-          <div id="apiDiagnosticDetail" class="text-[11px] text-slate-500 font-mono break-all hidden"></div>
-        </div>
-
-        <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
-          <button onclick="logoutSession()" class="px-3.5 py-2 rounded-xl border border-rose-200 font-bold text-rose-700 hover:bg-rose-50">
-            Trocar Usuário / Sair
-          </button>
-          <div class="flex gap-2">
-            <button onclick="closeDwModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Fechar</button>
-            <button onclick="connectAndSyncLiveApi()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1.5 shadow-sm">
-              <i class="ph-bold ph-arrows-clockwise"></i>
-              <span>Sincronizar Dados Agora</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================== -->
-  <!-- MODAL: CONFIGURAÇÃO DE/PARA DRE GERENCIAL                                -->
-  <!-- ======================================================================== -->
-  <div id="dreMappingModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-blue-950 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-git-merge text-amber-300 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">Mapeamento De/Para — Plano Financeiro × DRE Gerencial</h3>
-            <p class="text-[11px] text-blue-200">Vincule cada conta do plano financeiro à sua linha correspondente na DRE</p>
-          </div>
-        </div>
-        <button onclick="closeDreMappingModal()" class="text-blue-200 hover:text-white">
-          <i class="ph-bold ph-x text-lg"></i>
-        </button>
-      </div>
-      <form onsubmit="saveDreMapping(event)" class="p-5 space-y-4 text-xs">
-        <div class="flex items-center justify-between gap-2">
-          <input id="dreMappingSearch" type="text" oninput="filterDreMappingRows()" placeholder="Filtrar conta por código ou nome..." class="flex-1 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-900" />
-          <span id="dreMappingCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">0 contas</span>
-        </div>
-        <div id="dreMappingListContainer" class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-80 overflow-y-auto"></div>
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeDreMappingModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold flex items-center gap-1.5 shadow-sm">
-            <i class="ph-bold ph-floppy-disk"></i>
-            <span>Salvar Mapeamento DRE</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ======================================================================== -->
-  <!-- MODAL: GESTÃO DE USUÁRIOS & ROTEAMENTO MULTI-DW                          -->
-  <!-- ======================================================================== -->
-  <div id="usersModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="ph-bold ph-users-three text-amber-300 text-xl"></i>
-          <div>
-            <h3 class="text-sm font-bold">Gestão de Usuários & Bancos DW (Multi-Tenant)</h3>
-            <p class="text-[11px] text-slate-400">Cadastre usuários e vincule cada login ao seu Data Warehouse SQL Server</p>
-          </div>
-        </div>
+      <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <input id="auditModalSearch" type="text" oninput="renderAuditModalRows()" placeholder="Buscar por número, fornecedor/cliente ou status..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white w-72 focus:outline-none focus:ring-2 focus:ring-blue-900" />
         <div class="flex items-center gap-2">
-          <button type="button" onclick="downloadAdminBackup()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="Baixar cópia de segurança de todos os usuários, metas e De/Para DRE">
-            <i class="ph-bold ph-download-simple"></i>
-            <span>Exportar Backup (.json)</span>
-          </button>
-          <button onclick="closeUsersModal()" class="text-slate-400 hover:text-white">
-            <i class="ph-bold ph-x text-lg"></i>
-          </button>
+          <span id="auditModalCountBadge" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">0 registros</span>
+          <span id="auditModalTotalBadge" class="px-3 py-1 rounded-lg bg-blue-950 text-white text-xs font-bold font-mono">Total: R$ 0,00</span>
         </div>
       </div>
-      <div class="p-5 space-y-4 text-xs">
-        <form onsubmit="saveAppUser(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-          <input id="usrNameInput" type="text" required placeholder="Nome / Empresa" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
-          <input id="usrEmailInput" type="email" required placeholder="email@empresa.com.br" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
-          <input id="usrPassInput" type="password" placeholder="Senha (mín. 4)" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white" />
-          <input id="usrDwInput" type="text" required placeholder="Banco DW (ex: REGATEC_DW)" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-mono" />
-          <select id="usrIndustryInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold text-blue-950" title="Define se a empresa é Indústria (ativa a aba PCP)">
-            <option value="YES">É Indústria? Sim (Ativa PCP)</option>
-            <option value="NO">É Indústria? Não (Sem PCP)</option>
-            <option value="AUTO">É Indústria? Auto-Detectar DW</option>
-          </select>
-          <select id="usrRoleInput" class="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold">
-            <option value="ADMIN">ADMIN (100%)</option>
-            <option value="MANAGER">MANAGER</option>
-            <option value="SELLER">SELLER</option>
-          </select>
-          <div class="sm:col-span-6 flex gap-1.5">
-            <input id="usrEmpInput" type="text" value="ALL" placeholder="Empresas permitidas (ALL ou IDs separados por vírgula: 1,2)" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-mono" />
-            <button type="submit" class="px-5 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold shrink-0">Salvar Usuário</button>
-          </div>
-        </form>
-        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-60 overflow-y-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-2 px-3">Usuário</th>
-                <th class="py-2 px-3">Banco DW</th>
-                <th class="py-2 px-3">Perfil</th>
-                <th class="py-2 px-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+            <tr>
+              <th class="py-2.5 px-3">Nº Doc</th>
+              <th class="py-2.5 px-3">Data</th>
+              <th class="py-2.5 px-3">Cliente / Fornecedor / Descrição</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3 text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="auditModalTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -2113,8 +1924,8 @@
           role: data.role || 'ADMIN'
         }));
 
-        document.getElementById('apiHostInput').value = liveApiState.host;
-        document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+        if (document.getElementById('apiHostInput')) document.getElementById('apiHostInput').value = liveApiState.host;
+        if (document.getElementById('apiDwInput')) document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
         updateUsersManagerVisibility();
 
         if (data.role && ['ADMIN', 'MANAGER', 'SELLER'].includes(data.role)) {
@@ -2316,13 +2127,13 @@
     }
 
     function openDwModal() {
-      document.getElementById('dwModal').classList.remove('hidden');
-      document.getElementById('dwModal').classList.add('flex');
+      document.getElementById('dwModal')?.classList.remove('hidden');
+      document.getElementById('dwModal')?.classList.add('flex');
     }
 
     function closeDwModal() {
-      document.getElementById('dwModal').classList.add('hidden');
-      document.getElementById('dwModal').classList.remove('flex');
+      document.getElementById('dwModal')?.classList.add('hidden');
+      document.getElementById('dwModal')?.classList.remove('flex');
     }
 
     function updateDwBadgeUI(isOnline, detailText = '') {
@@ -2333,24 +2144,30 @@
       const diagBox = document.getElementById('apiDiagnosticDetail');
 
       if (isOnline) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        label.innerText = `API: ${liveApiState.dwDatabase} (Online)`;
-        statusText.innerText = `Conectado em ${liveApiState.host} • DW: ${liveApiState.dwDatabase}`;
-        tokenBadge.innerText = 'JWT Ativo (200 OK)';
-        tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (label) label.innerText = `API: ${liveApiState.dwDatabase} (Online)`;
+        if (statusText) statusText.innerText = `Conectado em ${liveApiState.host} • DW: ${liveApiState.dwDatabase}`;
+        if (tokenBadge) {
+          tokenBadge.innerText = 'JWT Ativo (200 OK)';
+          tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        }
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
-        label.innerText = 'Demo Offline';
-        statusText.innerText = detailText || 'Modo demonstração offline ativo.';
-        tokenBadge.innerText = 'Offline / Demo';
-        tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        if (label) label.innerText = 'Demo Offline';
+        if (statusText) statusText.innerText = detailText || 'Modo demonstração offline ativo.';
+        if (tokenBadge) {
+          tokenBadge.innerText = 'Offline / Demo';
+          tokenBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+        }
       }
 
-      if (detailText) {
-        diagBox.innerText = detailText;
-        diagBox.classList.remove('hidden');
-      } else {
-        diagBox.classList.add('hidden');
+      if (diagBox) {
+        if (detailText) {
+          diagBox.innerText = detailText;
+          diagBox.classList.remove('hidden');
+        } else {
+          diagBox.classList.add('hidden');
+        }
       }
     }
 
@@ -2564,6 +2381,7 @@
             topClientes: topClientesMapped,
             inativos: inativosMapped,
             detalheFaturamento: vApi.detalheFaturamento || [],
+            detalhePedidos: vApi.detalhePedidos || [],
             rfbLeads: demoConsolidated.vendas.rfbLeads
           },
           financeiro: {
@@ -2574,6 +2392,7 @@
             pagarAtraso,
             pagarAtrasoQtd,
             inadimplencia,
+            detalhePagar: fApi.detalhePagar || [],
             fluxoSemanas: [
               { semana: 'Semana 1', entradas: Math.round(receber * 0.28), saidas: Math.round(pagar * 0.28), compras: Math.round((cApi.aberto || 0) * 0.25) },
               { semana: 'Semana 2', entradas: Math.round(receber * 0.25), saidas: Math.round(pagar * 0.25), compras: Math.round((cApi.aberto || 0) * 0.25) },
@@ -2588,7 +2407,8 @@
             leadtime: 7.0,
             otif: 95.0,
             fornecedores: fornecedoresMapped,
-            topItens: topItensCompradosMapped
+            topItens: topItensCompradosMapped,
+            detalheCompras: cApi.detalheCompras || []
           },
           estoque: {
             valor: valorTotalEstoqueReal,
@@ -2767,7 +2587,7 @@
         : 'w-2.5 h-2.5 rounded-full bg-slate-400';
 
       document.getElementById('kpiPedidosEmitidosValor').innerText = fmtBRL(v.emitidos);
-      document.getElementById('kpiPedidosEmitidosQtd').innerText = `${v.emitidosQtd} pedidos no período`;
+      document.getElementById('kpiPedidosEmitidosQtd').innerHTML = `${v.emitidosQtd} pedidos no período • <span class="text-blue-900 font-semibold underline">Ver lista</span>`;
       document.getElementById('kpiFaturamentoValor').innerText = fmtBRL(v.faturado);
       document.getElementById('kpiFaturamentoQtd').innerText = `${v.faturadoQtd} faturados`;
       document.getElementById('kpiTendenciaFechamento').innerText = `Tendência: ${fmtBRL(v.tendenciaFechamento)}`;
@@ -3497,12 +3317,14 @@
     }
 
     function openAiModal() {
+      const modal = document.getElementById('aiModal');
+      if (!modal) return;
       const container = document.getElementById('aiInsightsContent');
-      if (container.children.length === 0) {
+      if (container && container.children.length === 0) {
         appendAiExecutiveSummary();
       }
-      document.getElementById('aiModal').classList.remove('hidden');
-      document.getElementById('aiModal').classList.add('flex');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function openAiModalWithPrompt(promptText) {
@@ -3511,8 +3333,8 @@
     }
 
     function closeAiModal() {
-      document.getElementById('aiModal').classList.add('hidden');
-      document.getElementById('aiModal').classList.remove('flex');
+      document.getElementById('aiModal')?.classList.add('hidden');
+      document.getElementById('aiModal')?.classList.remove('flex');
     }
 
     function appendAiExecutiveSummary() {
@@ -3522,6 +3344,7 @@
       const paradosList = data.estoque.parados || [];
       const totalParado = paradosList.reduce((acc, it) => acc + Number(it.valorParado || 0), 0);
       const container = document.getElementById('aiInsightsContent');
+      if (!container) return;
 
       container.innerHTML = `
         <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200">
@@ -3539,7 +3362,8 @@
     }
 
     function askAiSuggestion(question) {
-      document.getElementById('aiQuestionInput').value = question;
+      const inp = document.getElementById('aiQuestionInput');
+      if (inp) inp.value = question;
       processAiQuestion(question);
     }
 
@@ -3562,6 +3386,7 @@
       const qLower = question.toLowerCase();
 
       const container = document.getElementById('aiInsightsContent');
+      if (!container) return;
       container.innerHTML += `
         <div class="flex justify-end">
           <div class="bg-blue-950 text-white px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] font-medium">
@@ -3583,60 +3408,88 @@
         `;
       } else if (/atras|inadimpl|receber|pagar|caixa|financeir|saldo/.test(qLower)) {
         const saldo = f.receber - f.pagar;
-        const impactoAtrasoCaixa = saldo - (f.receberAtraso || 0);
         answerHtml = `
-          <strong>Cruzamento Financeiro × Caixa × Comercial:</strong><br/>
-          • <strong>Contas a Receber em Atraso:</strong> <span class="text-rose-700 font-bold">${fmtBRL(f.receberAtraso || 0)}</span> (${f.receberAtrasoQtd || 0} títulos vencidos, representando <strong>${fmtPct(f.inadimplencia)}</strong> da carteira a receber de ${fmtBRL(f.receber)}).<br/>
-          • <strong>Contas a Pagar em Atraso:</strong> <span class="text-amber-800 font-bold">${fmtBRL(f.pagarAtraso || 0)}</span> (${f.pagarAtrasoQtd || 0} títulos vencidos).<br/>
-          • <strong>Impacto no Caixa Líquido:</strong> O saldo projetado é de <strong>${fmtBRL(saldo)}</strong>, mas descontando os recebíveis vencidos o caixa líquido garantido cai para <strong>${fmtBRL(impactoAtrasoCaixa)}</strong>.
+          <strong>Diagnóstico Financeiro & Fluxo de Caixa (${currentPeriodRange.label}):</strong><br/>
+          • <strong>Contas a Receber:</strong> ${fmtBRL(f.receber)} em aberto (<span class="text-rose-700 font-bold">${fmtBRL(f.receberAtraso || 0)}</span> vencidos / inadimplência ${fmtPct(f.inadimplencia)}).<br/>
+          • <strong>Contas a Pagar:</strong> ${fmtBRL(f.pagar)} em aberto (<span class="text-amber-800 font-bold">${fmtBRL(f.pagarAtraso || 0)}</span> vencidos).<br/>
+          • <strong>Saldo Líquido Projetado:</strong> <span class="${saldo >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-bold">${fmtBRL(saldo)}</span>.
         `;
-      } else if (/vendedor|meta|margem|comerc|cliente|fatur/.test(qLower)) {
-        const topSeller = [...v.vendedores].sort((a, b) => b.realizado - a.realizado)[0];
-        const bestMarginSeller = [...v.vendedores].sort((a, b) => b.margem - a.margem)[0];
-        const topCli = v.topClientes[0];
+      } else if (/pcp|produç|op|oee|mrp|bom/.test(qLower)) {
         answerHtml = `
-          <strong>Cruzamento Comercial × Metas × Rentabilidade:</strong><br/>
-          • <strong>Líder de Faturamento:</strong> ${topSeller ? `<strong>${topSeller.nome}</strong> com <strong>${fmtBRL(topSeller.realizado)}</strong> (margem de ${fmtPct(topSeller.margem)})` : 'Sem vendas no período'}.<br/>
-          • <strong>Melhor Rentabilidade:</strong> ${bestMarginSeller ? `<strong>${bestMarginSeller.nome}</strong> liderando com margem de <strong>${fmtPct(bestMarginSeller.margem)}</strong>` : 'N/D'}.<br/>
-          • <strong>Maior Cliente (Curva ABC):</strong> ${topCli ? `<strong>${topCli.cliente}</strong> (${fmtBRL(topCli.faturamento)} • ${fmtPct(topCli.share)} do faturamento)` : 'N/D'}.<br/>
-          • <strong>Tendência de Fechamento:</strong> Somando o faturado (${fmtBRL(v.faturado)}) + carteira em aberto (${fmtBRL(v.aberto)}), a projeção atinge <strong>${fmtBRL(v.tendenciaFechamento)}</strong> frente à meta consolidada de <strong>${fmtBRL(v.metaMes)}</strong>.
-        `;
-      } else if (/pcp|mrp|produc|fabr|op|gargal|estoque|ruptur/.test(qLower)) {
-        const critOps = pcp.ordens.filter(o => !o.mrpOk);
-        const topItemComp = (c.topItens || [])[0];
-        answerHtml = `
-          <strong>Cruzamento PCP (MRP) × Estoque × Compras:</strong><br/>
-          • <strong>Ordens de Produção com Gargalo BOM:</strong> <strong>${critOps.length} OPs</strong> apresentam déficit de Semi-Acabados ou Matéria-Prima (${critOps.map(o => `${o.op}: ${o.faltaItem}`).join('; ') || 'nenhum déficit'}).<br/>
-          • <strong>Ponto de Pedido em Estoque:</strong> <strong>${e.ruptura} itens</strong> precisam de reposição imediata pelo menor Lead Time.<br/>
-          • <strong>Principal Item Comprado no Período:</strong> ${topItemComp ? `<strong>${topItemComp.nome}</strong> (${fmtBRL(topItemComp.volume)})` : 'Sem compras no período'}.
-        `;
-      } else if (/reforma|ibs|cbs|tribut|impost|split/.test(qLower)) {
-        const rate = Number(document.getElementById('rtRateSlider')?.value || 28.20);
-        const deb = Math.round(v.faturado * (rate / 100));
-        const cred = Math.round((c.mes * 0.85) * (rate / 100));
-        answerHtml = `
-          <strong>Cruzamento Reforma Tributária (Débito Vendas × Crédito Compras):</strong><br/>
-          • <strong>Débito IBS/CBS (${fmtPct(rate)} sobre ${fmtBRL(v.faturado)}):</strong> <span class="text-rose-700 font-bold">${fmtBRL(deb)}</span>.<br/>
-          • <strong>Crédito Estimado nas Compras (${fmtBRL(c.mes)}):</strong> <span class="text-emerald-700 font-bold">- ${fmtBRL(cred)}</span>.<br/>
-          • <strong>Imposto Líquido a Recolher:</strong> <strong>${fmtBRL(Math.max(0, deb - cred))}</strong> (além da atenção ao Split Payment sobre os ${fmtBRL(f.receber)} de contas a receber).
+          <strong>Diagnóstico PCP & Produção:</strong><br/>
+          • <strong>OPs Ativas:</strong> ${pcp.opsAtivas} (${pcp.opsAtraso} em atenção/déficit BOM) | <strong>Ocupação:</strong> ${fmtPct(pcp.ocupacaoPct)} | <strong>OEE:</strong> ${fmtPct(pcp.oeePct)}.
         `;
       } else {
-        const topFornec = c.fornecedores[0];
-        const topItem = (c.topItens || [])[0];
         answerHtml = `
-          <strong>Análise Cruzada 360° (${currentPeriodRange.label}):</strong><br/>
-          1. <strong>Receita vs. Compras:</strong> Você faturou <strong>${fmtBRL(v.faturado)}</strong> (margem ${fmtPct(v.margemPct)}) e comprou <strong>${fmtBRL(c.mes)}</strong> ${topFornec ? `(principal fornecedor: <strong>${topFornec.nome}</strong> com ${fmtBRL(topFornec.volume)})` : ''}.<br/>
-          2. <strong>Item #1 de Compra:</strong> ${topItem ? `<strong>${topItem.nome}</strong> (${fmtBRL(topItem.volume)})` : 'Nenhum item comprado no período'}.<br/>
-          3. <strong>Saúde Financeira:</strong> Receber em aberto <strong>${fmtBRL(f.receber)}</strong> (atraso: ${fmtBRL(f.receberAtraso || 0)}) vs. Pagar <strong>${fmtBRL(f.pagar)}</strong> (atraso: ${fmtBRL(f.pagarAtraso || 0)}).
+          <strong>Análise Rápida (${currentPeriodRange.label}):</strong><br/>
+          • Faturamento: <strong>${fmtBRL(v.faturado)}</strong> | Pedidos Emitidos: <strong>${fmtBRL(v.emitidos)}</strong> | Compras: <strong>${fmtBRL(c.mes)}</strong> | Estoque: <strong>${fmtBRL(e.valor)}</strong>.
         `;
       }
 
       container.innerHTML += `
-        <div class="p-3.5 rounded-2xl rounded-tl-sm bg-slate-100 border border-slate-200 text-slate-800 leading-relaxed">
-          ${answerHtml}
+        <div class="flex justify-start">
+          <div class="bg-slate-100 text-slate-800 px-3.5 py-2.5 rounded-2xl rounded-tl-sm max-w-[90%] border border-slate-200 leading-relaxed">
+            ${answerHtml}
+          </div>
         </div>
       `;
       container.scrollTop = container.scrollHeight;
+    }
+
+    let currentAuditModalType = 'PEDIDOS';
+
+    function openAuditModal(type) {
+      currentAuditModalType = type;
+      const titles = {
+        PEDIDOS: ['Auditoria — Pedidos Emitidos no Período', 'Confira número, data, cliente e status de cada pedido somado'],
+        PAGAR: ['Auditoria — Contas a Pagar em Aberto no Período', 'Confira vencimento, descrição e status de cada título somado'],
+        COMPRAS: ['Auditoria — Ordens de Compra no Período', 'Confira número da OC, data, fornecedor e status']
+      };
+      document.getElementById('auditModalTitle').innerText = titles[type]?.[0] || 'Auditoria';
+      document.getElementById('auditModalSubtitle').innerText = titles[type]?.[1] || '';
+      document.getElementById('auditModalSearch').value = '';
+      renderAuditModalRows();
+      document.getElementById('auditListModal').classList.remove('hidden');
+      document.getElementById('auditListModal').classList.add('flex');
+    }
+
+    function closeAuditModal() {
+      document.getElementById('auditListModal').classList.add('hidden');
+      document.getElementById('auditListModal').classList.remove('flex');
+    }
+
+    function renderAuditModalRows() {
+      const data = database[currentCompanyKey] || database.CONSOLIDATED;
+      let list = [];
+      if (currentAuditModalType === 'PEDIDOS') list = data.vendas.detalhePedidos || [];
+      else if (currentAuditModalType === 'PAGAR') list = data.financeiro.detalhePagar || [];
+      else if (currentAuditModalType === 'COMPRAS') list = data.compras.detalheCompras || [];
+
+      const q = (document.getElementById('auditModalSearch')?.value || '').trim().toLowerCase();
+      const filtered = list.filter(r => {
+        if (!q) return true;
+        return `${r.DocId || ''} ${r.Parceiro || ''} ${r.StatusDoc || ''}`.toLowerCase().includes(q);
+      });
+
+      const total = filtered.reduce((acc, r) => acc + Number(r.Valor || 0), 0);
+      document.getElementById('auditModalCountBadge').innerText = `${filtered.length} registro${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('auditModalTotalBadge').innerText = `Total: ${fmtBRLDec(total)}`;
+
+      const tbody = document.getElementById('auditModalTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Nenhum registro detalhado encontrado neste período (ou sincronize com a API online).</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-mono font-bold text-blue-950">${r.DocId || '—'}</td>
+          <td class="py-2.5 px-3 text-slate-600">${formatIsoToBr(r.DataDoc || '')}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">${r.Parceiro || '—'}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${r.StatusDoc || '—'}</span></td>
+          <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${fmtBRLDec(r.Valor || 0)}</td>
+        </tr>
+      `).join('');
     }
 
     function showToast(msg) {
@@ -3668,8 +3521,8 @@
             liveApiState.dwDatabase = saved.dwDatabase || 'AMP_DW';
             liveApiState.token = saved.token;
             liveApiState.userEmail = saved.userEmail || null;
-            document.getElementById('apiHostInput').value = liveApiState.host;
-            document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
+            if (document.getElementById('apiHostInput')) document.getElementById('apiHostInput').value = liveApiState.host;
+            if (document.getElementById('apiDwInput')) document.getElementById('apiDwInput').value = liveApiState.dwDatabase;
             updateUsersManagerVisibility();
             if (saved.role && ['ADMIN', 'MANAGER', 'SELLER'].includes(saved.role)) {
               document.getElementById('roleSelector').value = saved.role;
